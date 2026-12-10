@@ -1,0 +1,103 @@
+# Guitar Mastery: architecture and database design
+
+Living version (with the request-flow diagram): https://claude.ai/artifact/CPSWgHhKztNCJCpmwyu5hr
+This file is a copy as of 2026-12-10.
+
+## Overview
+
+Guitar Mastery is a server-rendered PHP 8.2 app on MySQL with plain JavaScript modules in the browser, with no framework and no build step, so it runs on ordinary cPanel hosting. Music theory is calculated, never typed by hand: chord and scale formulas live once in the database, and a theory engine spells every note from them. Lessons are written as files in the repository, checked by an import script, and only lessons with all eight sections can be published.
+
+Design rules:
+
+- **One source for theory facts.** Chord formulas, scale formulas, tunings and chord-to-scale options are seeded reference tables. The fretboard, lessons, quizzes and AI tutor all read the same rows.
+- **Theory is tested, not trusted.** The engine is checked against hand-verified fixtures, and every stored chord voicing is checked against its formula on import.
+- **Content is separate from code.** A new lesson, style track or challenge is a content file plus an import run. A new feature area is a new module folder.
+- **Activity is separate from mastery.** Opening or finishing a lesson is logged, but skill levels only rise through practice logs and passed assessments.
+- **Nothing pretends.** Draft lessons are hidden. AI-generated material is labelled and never counted as curriculum. Where the app cannot hear you play, it asks for a measurable self-report (tempo, clean repetitions).
+
+| Layer | Choice |
+| --- | --- |
+| Server | PHP 8.2+, PDO, own small router; Composer only for the Anthropic PHP SDK and PHPUnit |
+| Database | MySQL 8.0.16+ or MariaDB 10.6+ (InnoDB, utf8mb4, JSON, CHECK constraints) |
+| Browser | ES modules, SVG fretboard, Web Audio for sound |
+| Styling | One CSS file with custom properties, mobile first |
+| AI tutor | Claude Messages API, called from PHP only |
+| Tests | `node --test` for JavaScript, PHPUnit for PHP, shared theory fixtures |
+
+## Folder layout and modules
+
+```
+public/                    web root: index.php front controller, assets/css, assets/js
+  assets/js/core/          api.js (fetch + CSRF), dom.js, store.js
+  assets/js/theory/        pitch, interval, speller, chord, scale, progression
+  assets/js/fretboard/     fretboard.js (SVG), positions.js (CAGED, pentatonic, 3NPS)
+  assets/js/audio/         synth, metronome, progression-player
+  assets/js/modules/       one entry per page
+src/Core/                  Router, Request, Response, Db, Auth, Csrf, Config, View, Module
+src/Theory/                PHP twin of the theory core
+src/Modules/               Library, Lessons, Practice, Progress, EarTraining, Tutor, Dashboard
+templates/                 layout + page templates per module
+content/                   lesson and challenge Markdown files
+database/                  schema.sql, seed_reference.sql, migrations/
+bin/                       import-content.php, create-user.php
+tests/                     fixtures/theory, js, php, check_seed.mjs
+config/                    config.php (.env), modules.php
+```
+
+Each module has a `module.php` returning its routes, templates, nav entry and services; `config/modules.php` lists enabled modules. Modules talk only through services. Musical styles are content tracks, not code modules.
+
+Pages are rendered by PHP with their data embedded as JSON; each page's JS module draws the interactive parts and calls `/api/` to save results.
+
+## Theory engine
+
+- Formulas are interval tokens (`1 b3 5 b7 9`). Semitones = major-scale value of the degree plus the accidental.
+- Spelling: letter = root letter + (degree - 1); accidental makes the pitch match. Db maj7 = Db F Ab C; C dim7 = C Eb Gb Bbb.
+- 17 root spellings offered; impractical keys flagged with their enharmonic equivalent.
+- Fret pitch = string MIDI number + fret; labels come from the spelled set.
+- Tone roles (root, third, fifth, seventh, extension) each get their own colour and shape.
+- Positions: CAGED windows (standard tuning only), five pentatonic positions, three-notes-per-string and CAGED-window patterns for seven-note scales.
+- Progressions are stored as degree + quality (`{"deg":"b7","q":"7"}`), so they work in every key; Roman numerals are derived.
+- Web Audio provides interval/chord playback, a metronome and a progression player (pad, bass, click).
+
+## Lessons, exercises and challenges
+
+Pillar > Track > Lesson. A lesson file has front matter and exactly eight sections: concept, theory, fretboard diagram, practical exercise, musical application, backing-track exercise, challenge, self-assessment. Missing sections = draft. Widget tags such as `[[fretboard chord=m7b5 root=F# voicing=drop2-root5]]` are validated on import. Exercises have a practice category, a measure (BPM, accuracy, checklist, minutes) and a target. Improvisation challenges (levels 1-6) carry a progression, key, tempo, target-note rule and measurable goals. AI-generated lessons are always drafts.
+
+## Practice, progress and mastery
+
+| Level | Name | Earned by |
+| --- | --- | --- |
+| 0 | Not started | Default |
+| 1 | Introduced | Lesson for the skill completed, with self-assessment |
+| 2 | Practising | 3+ practice items on 2+ different days |
+| 3 | Proficient | One mastery assessment passed |
+| 4 | Mastered | Second pass 7+ days later, one of them applied (performance or challenge) |
+
+Self-ratings never lift a skill above level 2. Mastered skills are reviewed after 30 days; failing drops to level 3.
+
+Practice minutes per session:
+
+| Part | 30 | 45 | 60 | 90 |
+| --- | --- | --- | --- | --- |
+| Technique | 4 | 5 | 6 | 9 |
+| Chords and harmony | 7 | 10 | 13 | 19 |
+| Fretboard | 4 | 6 | 8 | 12 |
+| Improvisation | 9 | 14 | 19 | 28 |
+| Ear training | 4 | 6 | 8 | 12 |
+| Learning by ear | 2 | 4 | 6 | 10 |
+
+Items are chosen by a visible rule-based score (low level, overdue review, ear-training errors, pillar priority), and each stores its reason.
+
+## AI tutor
+
+Claude via the official Anthropic PHP SDK, model `claude-opus-5-5` by default (set in `.env`). Tools: `chord_notes`, `scale_notes`, `analyze_progression`, `user_progress`, `recent_reflections`, `save_draft_lesson`. It must use tools for note names, teaches by asking first, and never cites recordings as fact unless they come from lesson data. Token use is stored and capped daily.
+
+## Database
+
+26 tables in seven groups (users; theory reference; curriculum; skills and mastery; practice; ear training; AI tutor). See `database/schema.sql`. Constraints enforce: AI lessons are drafts, completed lessons have all eight sections, sessions are 30/45/60/90 minutes, practice items come from exactly one exercise or challenge, skills reference the right kind of item, levels 0-4.
+
+Tested on MariaDB 10.11; not yet run on MySQL 8.
+
+## Build order
+
+1. Architecture  2. Database schema  3. Dashboard  4. Interactive fretboard  5. Chord and scale visualization  6. Lesson engine  7. Practice tracking  8. AI tutor  9. Full test pass of musical calculations
