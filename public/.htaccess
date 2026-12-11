@@ -1,0 +1,6 @@
+# Apache / cPanel hosting. (nginx uses try_files in the vhost instead.)
+Options -Indexes
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L]
