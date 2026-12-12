@@ -7,6 +7,7 @@ namespace App\Modules\Fretboard;
 use App\Theory\FretPositions;
 use App\Theory\Pitch;
 use App\Theory\Speller;
+use App\Theory\Voicing;
 use UnexpectedValueException;
 
 /**
@@ -27,12 +28,56 @@ final class FretboardService
     {
     }
 
-    /** Link to the fretboard with a chord ("chord") or scale ("scale") already chosen. */
-    public static function href(string $kind, string $code, ?string $root = null): string
+    /** Link to the fretboard with a chord ("chord") or scale ("scale") already chosen, and optionally a position. */
+    public static function href(string $kind, string $code, ?string $root = null, ?string $position = null): string
     {
         $q = $root === null ? [] : ['root' => $root];
         $q['shape'] = $kind . ':' . $code;
+        if ($position !== null) {
+            $q['position'] = $position;
+        }
         return '/fretboard?' . http_build_query($q, '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /**
+     * The stored voicings that pass the theory and fingering check, ready for the page JSON.
+     * A row that fails is left out (bin/verify-voicings.php names it), so a bad row never draws a wrong chord.
+     *
+     * @param array<int,array<string,mixed>> $rows from FretboardRepository::voicings()
+     * @param array<string,array{formula:string}> $chordsByCode
+     * @param array<string,int[]> $tuningsByCode
+     * @param string[] $rejected receives "chord code: reason" for each row left out
+     * @return array<int,array<string,mixed>>
+     */
+    public static function checkedVoicings(array $rows, array $chordsByCode, array $tuningsByCode, array &$rejected = []): array
+    {
+        $out = [];
+        foreach ($rows as $r) {
+            $chord = $chordsByCode[(string) $r['chord_code']] ?? null;
+            $tuning = $tuningsByCode[(string) $r['tuning_code']] ?? null;
+            if ($chord === null || $tuning === null) {
+                $rejected[] = "{$r['chord_code']} {$r['code']}: unknown chord or tuning";
+                continue;
+            }
+            try {
+                $errors = Voicing::fromRow($r)->check((string) $chord['formula'], (string) $chord['essential_tones'], $tuning);
+            } catch (\InvalidArgumentException $e) {
+                $errors = [$e->getMessage()];
+            }
+            if ($errors !== []) {
+                $rejected[] = "{$r['chord_code']} {$r['code']}: " . implode('; ', $errors);
+                continue;
+            }
+            $out[] = [
+                'chord' => (string) $r['chord_code'], 'code' => (string) $r['code'], 'name' => (string) $r['name'],
+                'tuning' => (string) $r['tuning_code'], 'system' => (string) $r['voicing_system'],
+                'caged' => $r['caged_shape'] === null ? null : (string) $r['caged_shape'],
+                'inversion' => (int) $r['inversion'], 'root_string' => (int) $r['root_string'], 'is_movable' => (int) $r['is_movable'],
+                'fixed_root' => $r['fixed_root'] === null ? null : (string) $r['fixed_root'],
+                'frets' => (string) $r['frets'], 'fingers' => (string) $r['fingers'], 'difficulty' => (int) $r['difficulty'],
+            ];
+        }
+        return $out;
     }
 
     /**
@@ -54,6 +99,7 @@ final class FretboardService
             $shapes[] = [
                 'id' => 'chord:' . $c['code'], 'kind' => 'chord', 'group' => 'Chords', 'code' => (string) $c['code'],
                 'name' => (string) $c['name'], 'symbol' => (string) $c['symbol'], 'formula' => (string) $c['formula'],
+                'essential_tones' => (string) ($c['essential_tones'] ?? $c['formula']),
                 'label' => $c['name'] . ((string) $c['symbol'] === '' ? '' : ' (' . Pitch::display((string) $c['symbol']) . ')'),
             ];
         }
@@ -82,6 +128,16 @@ final class FretboardService
         $shape = self::pick($query, 'shape', array_merge([''], $shapeIds));
         $tuning = self::pick($query, 'tuning', $tuningCodes);
         $drill = ($query['drill'] ?? null) === '1';
+        $position = $query['position'] ?? null;
+        $position = is_string($position) && preg_match('/^[A-Za-z0-9-]{1,20}$/D', $position) === 1 ? $position : null;
+
+        $chordsByCode = [];
+        foreach ($shapes as $sh) {
+            if ($sh['kind'] === 'chord') {
+                $chordsByCode[$sh['code']] = $sh;
+            }
+        }
+        $voicings = self::checkedVoicings($this->repo->voicings(), $chordsByCode, array_column($tunings, 'strings', 'code'));
 
         $defaultShape = in_array(self::DEFAULT_SHAPE, $shapeIds, true) ? self::DEFAULT_SHAPE : $shapeIds[0];
         $defaultTuning = in_array(self::DEFAULT_TUNING, $tuningCodes, true) ? self::DEFAULT_TUNING : $tuningCodes[0];
@@ -126,7 +182,8 @@ final class FretboardService
                 'roots' => Pitch::ROOTS,
                 'tunings' => $tunings,
                 'shapes' => array_map(static fn (array $s): array => array_intersect_key($s, array_flip(['id', 'kind', 'code', 'name', 'symbol', 'formula'])), $shapes),
-                'initial' => ['root' => $root, 'shape' => $shape, 'tuning' => $tuning, 'drill' => $drill],
+                'voicings' => $voicings,
+                'initial' => ['root' => $root, 'shape' => $shape, 'tuning' => $tuning, 'drill' => $drill, 'position' => $position],
                 'defaults' => ['root' => self::DEFAULT_ROOT, 'shape' => $defaultShape, 'tuning' => $defaultTuning],
                 'account' => $account,
             ]),

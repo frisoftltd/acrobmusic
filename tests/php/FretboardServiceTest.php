@@ -51,7 +51,7 @@ final class FretboardServiceTest extends TestCase
     {
         $p = $this->page();
         $d = $this->data($p);
-        $this->assertSame(['root' => null, 'shape' => null, 'tuning' => null, 'drill' => false], $d['initial']);
+        $this->assertSame(['root' => null, 'shape' => null, 'tuning' => null, 'drill' => false, 'position' => null], $d['initial']);
         $this->assertSame(['root' => 'A', 'shape' => 'scale:minor_pentatonic', 'tuning' => 'standard'], $d['defaults']);
         $this->assertSame('A Minor pentatonic', $p['title']);
         $this->assertSame(['A · 1 root', 'C · ♭3 third', 'D · 4 colour tone', 'E · 5 fifth', 'G · ♭7 seventh'], array_column($p['legend'], 'text'));
@@ -61,7 +61,7 @@ final class FretboardServiceTest extends TestCase
     {
         $p = $this->page(['root' => 'E', 'shape' => 'chord:7#9', 'tuning' => 'drop-d']);
         $d = $this->data($p);
-        $this->assertSame(['root' => 'E', 'shape' => 'chord:7#9', 'tuning' => 'drop-d', 'drill' => false], $d['initial']);
+        $this->assertSame(['root' => 'E', 'shape' => 'chord:7#9', 'tuning' => 'drop-d', 'drill' => false, 'position' => null], $d['initial']);
         $this->assertSame('E7(♯9) · Dominant 7 sharp 9', $p['title']);
         $this->assertSame('E · 1 root', $p['legend'][0]['text']);
         $this->assertSame('F♯♯ · ♯9 extension', $p['legend'][4]['text']);
@@ -77,8 +77,8 @@ final class FretboardServiceTest extends TestCase
 
     public function testInvalidQueryValuesAreIgnored(): void
     {
-        $d = $this->data($this->page(['root' => 'H', 'shape' => 'chord:nope', 'tuning' => ['x'], 'drill' => 'yes']));
-        $this->assertSame(['root' => null, 'shape' => null, 'tuning' => null, 'drill' => false], $d['initial']);
+        $d = $this->data($this->page(['root' => 'H', 'shape' => 'chord:nope', 'tuning' => ['x'], 'drill' => 'yes', 'position' => 'caged-X;drop']));
+        $this->assertSame(['root' => null, 'shape' => null, 'tuning' => null, 'drill' => false, 'position' => null], $d['initial']);
         $d = $this->data($this->page(['shape' => '', 'drill' => '1']));
         $this->assertSame('', $d['initial']['shape'], 'empty shape = every note');
         $this->assertTrue($d['initial']['drill']);
@@ -145,5 +145,39 @@ final class FretboardServiceTest extends TestCase
         }
         $this->assertCount(1, $repo->saved, 'nothing invalid was stored');
     }
-}
 
+    public function testAPositionIdIsPassedThroughForTheScript(): void
+    {
+        $d = $this->data($this->page(['shape' => 'scale:minor_pentatonic', 'position' => 'pent-2']));
+        $this->assertSame('pent-2', $d['initial']['position']);
+        $this->assertSame('caged-E', $this->data($this->page(['position' => 'caged-E']))['initial']['position']);
+    }
+
+    public function testEverySeededVoicingReachesThePage(): void
+    {
+        $d = $this->data($this->page());
+        $this->assertCount(count(\Tests\Support\SeedReader::voicings()), $d['voicings']);
+        $first = $d['voicings'][0];
+        $this->assertSame(['chord', 'code', 'name', 'tuning', 'system', 'caged', 'inversion', 'root_string', 'is_movable', 'fixed_root', 'frets', 'fingers', 'difficulty'], array_keys($first));
+    }
+
+    public function testAWrongVoicingRowIsLeftOutAndNamed(): void
+    {
+        $repo = FakeFretboardRepository::fromSeed();
+        $repo->voicings[] = [
+            'chord_code' => 'maj7', 'code' => 'bad', 'name' => 'Bad', 'tuning_code' => 'standard', 'voicing_system' => 'other',
+            'caged_shape' => null, 'inversion' => 0, 'root_string' => 5, 'is_movable' => 1, 'fixed_root' => null,
+            'frets' => 'x 0 2 0 2 x', 'fingers' => 'x 1 3 1 4 x', 'difficulty' => 1,
+        ];
+        $d = $this->data($this->page([], $repo));
+        $this->assertNotContains('bad', array_column($d['voicings'], 'code'));
+        $rejected = [];
+        $chords = [];
+        foreach ($repo->chords as $c) {
+            $chords[$c['code']] = $c;
+        }
+        FretboardService::checkedVoicings($repo->voicings, $chords, ['standard' => [40, 45, 50, 55, 59, 64]], $rejected);
+        $this->assertCount(1, $rejected);
+        $this->assertStringStartsWith('maj7 bad: string 3: 10 semitones above the root', $rejected[0]);
+    }
+}

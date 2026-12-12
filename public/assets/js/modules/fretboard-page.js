@@ -4,6 +4,9 @@
 import { ROOTS, display, spoken, pcName, mod12, parseNote } from '../theory/pitch.js';
 import { spell, enharmonicSuggestion, playbackRootMidi } from '../theory/speller.js';
 import { positions, allNotes, fretMidi } from '../fretboard/model.js';
+import { positionsFor, hasStandardSpacing } from '../theory/positions.js';
+import { parseVoicing, rootFrets, placeVoicing } from '../theory/voicing.js';
+import { renderDiagram, fretList } from '../fretboard/diagram.js';
 import { renderFretboard } from '../fretboard/render.js';
 import { Drill, DRILL_MAX_FRET } from '../fretboard/drill.js';
 import { pluck, playSequence } from '../audio/pluck.js';
@@ -20,6 +23,7 @@ const phone = window.matchMedia('(max-width: 47.99rem)');
 
 const shapes = new Map(data.shapes.map((s) => [s.id, s]));
 const tunings = new Map(data.tunings.map((t) => [t.code, t]));
+const VOICING_MAX_FRET = 15;
 
 function loadSaved() {
   try { return JSON.parse(localStorage.getItem(STORE) ?? '{}') ?? {}; } catch { return {}; }
@@ -70,6 +74,8 @@ const state = {
   lefty: data.account.lefty === true,
   sound: saved.sound !== false,
   flats: saved.flats === true,
+  position: data.initial.position ?? '',
+  voicing: null, // code of the chord shape shown on the neck, or null
   focusKey: '6/0',
 };
 
@@ -97,9 +103,11 @@ function syncControls() {
   $('fb-flats-field').hidden = state.shape !== '';
 }
 
-controls.root.addEventListener('change', () => { state.root = controls.root.value; changed(); });
-controls.shape.addEventListener('change', () => { state.shape = controls.shape.value; changed(); });
-controls.tuning.addEventListener('change', () => { state.tuning = controls.tuning.value; if (drill) startDrill(); changed(); saveAccount(); });
+controls.root.addEventListener('change', () => { state.root = controls.root.value; state.voicing = null; changed(); });
+controls.shape.addEventListener('change', () => { state.shape = controls.shape.value; state.voicing = null; changed(); });
+controls.tuning.addEventListener('change', () => { state.tuning = controls.tuning.value; state.voicing = null; if (drill) startDrill(); changed(); saveAccount(); });
+$('fb-position').addEventListener('change', () => { state.position = $('fb-position').value; state.voicing = null; changed(); });
+$('fb-voicing-clear').addEventListener('click', () => { state.voicing = null; changed(); });
 controls.frets.addEventListener('change', () => { state.frets = Number(controls.frets.value); changed(); saveAccount(); });
 controls.labels.addEventListener('change', () => { state.labels = controls.labels.value; changed(); saveAccount(); });
 controls.lefty.addEventListener('change', () => { state.lefty = controls.lefty.checked; changed(); saveAccount(); });
@@ -118,6 +126,7 @@ function changed() {
   url.searchParams.set('root', state.root);
   if (state.shape) url.searchParams.set('shape', state.shape); else url.searchParams.delete('shape');
   url.searchParams.set('tuning', state.tuning);
+  if (state.position) url.searchParams.set('position', state.position); else url.searchParams.delete('position');
   url.searchParams.delete('drill');
   window.history.replaceState(null, '', url);
   $('fb-tapped').textContent = '';
@@ -136,11 +145,44 @@ function roleShape(role) {
   return SOLID.includes(role) ? 'disc' : 'ring';
 }
 
+/** Positions on offer for the current choice (empty for "all notes", odd tunings and the drill). */
+function currentPositions() {
+  const shape = shapes.get(state.shape);
+  if (!shape || drill) return [];
+  return positionsFor(tunings.get(state.tuning).strings, state.root, shape.formula, shape.kind);
+}
+
+/** Chord shapes stored for this chord and tuning, placed at the current root (lowest fit), open shapes first. */
+function currentVoicings() {
+  const shape = shapes.get(state.shape);
+  if (!shape || shape.kind !== 'chord') return [];
+  const tuning = tunings.get(state.tuning).strings;
+  const out = [];
+  for (const row of data.voicings) {
+    if (row.chord !== shape.code || row.tuning !== state.tuning) continue;
+    const v = parseVoicing(row);
+    const frets = rootFrets(v, state.root, tuning, VOICING_MAX_FRET);
+    if (frets.length === 0) continue;
+    out.push({ row, placed: placeVoicing(v, state.root, shape.formula, tuning, frets[0]) });
+  }
+  return out.sort((a, b) => a.row.is_movable - b.row.is_movable || a.placed.low - b.placed.low);
+}
+
 function draw() {
   const tuning = tunings.get(state.tuning).strings;
   const n = tuning.length;
   const tones = drill ? null : currentTones();
-  const maxFret = drill ? DRILL_MAX_FRET : state.frets;
+  const available = currentPositions();
+  if (state.position && !available.some((p) => p.id === state.position)) state.position = '';
+  const position = available.find((p) => p.id === state.position) ?? null;
+  const voicing = state.voicing === null ? null : currentVoicings().find((x) => x.row.code === state.voicing) ?? null;
+  if (state.voicing !== null && voicing === null) state.voicing = null;
+  let maxFret = drill ? DRILL_MAX_FRET : state.frets;
+  if (position && position.to > maxFret) maxFret = position.to <= 15 ? 15 : 24;
+  if (voicing && voicing.placed.high > maxFret) maxFret = voicing.placed.high <= 15 ? 15 : 24;
+  const only = voicing
+    ? new Set(voicing.placed.strings.filter((x) => x !== null).map((x) => `${x.string}/${x.fret}`))
+    : position ? new Set(position.cells.map((c) => `${c.string}/${c.fret}`)) : null;
   const preferFlats = tones ? tones.some((t) => /b/.test(t.note.slice(1))) : state.flats;
   const byPc = new Map((tones ?? []).map((t) => [t.pc, t]));
   const marks = new Map();
@@ -153,9 +195,12 @@ function draw() {
     for (const key of missKeys) marks.set(key, { shape: 'miss' });
   } else if (tones) {
     for (const c of positions(tuning, maxFret, tones)) {
+      const key = `${c.string}/${c.fret}`;
+      const outside = only !== null && !only.has(key);
+      info.set(key, { ...c, outside });
+      if (outside) continue;
       const label = state.labels === 'notes' ? display(c.note) : state.labels === 'intervals' ? display(c.token) : '';
-      marks.set(`${c.string}/${c.fret}`, { shape: roleShape(c.role), cls: `role-${c.role}`, label });
-      info.set(`${c.string}/${c.fret}`, c);
+      marks.set(key, { shape: roleShape(c.role), cls: `role-${c.role}`, label });
     }
   } else {
     for (const c of allNotes(tuning, maxFret, state.flats)) {
@@ -188,7 +233,7 @@ function draw() {
         return drill.round.found.has(k) ? `${base}: found` : base;
       }
       const c = info.get(`${s}/${f}`);
-      if (c) return `${base}: ${spoken(c.note)}, ${c.token}, ${c.roleLabel}`;
+      if (c) return `${base}: ${spoken(c.note)}, ${c.token}, ${c.roleLabel}${c.outside ? `, outside this ${voicing ? 'chord shape' : 'position'}` : ''}`;
       if (!tones && state.labels !== 'none') return `${base}: ${spoken(pcName(mod12(fretMidi(tuning, s, f)), state.flats))}`;
       return base;
     },
@@ -204,7 +249,100 @@ function draw() {
   if (hadFocus) svg.querySelector('.fb-cell[tabindex="0"]')?.focus();
 
   drawLegend(tones);
+  drawPositions(available, position);
+  drawVoicings(voicing);
   drawDrill();
+}
+
+const POSITION_HELP = {
+  caged: (p) => `The notes inside the ${p.shape} shape of the CAGED system, ${p.detail}. Each CAGED window is four frets around one of the five open-chord shapes (C, A, G, E, D) moved up to this root.`,
+  pent: (p) => `Two notes on every string, ${p.detail}. Five positions cover the whole neck and overlap at their edges.`,
+  '3nps': (p) => `Three notes on every string, ${p.detail}. Seven patterns cover the neck, one starting on each note of the scale.`,
+};
+
+function drawPositions(available, position) {
+  const select = $('fb-position');
+  const help = $('fb-position-help');
+  const field = $('fb-position-field');
+  const shape = shapes.get(state.shape);
+  field.hidden = drill !== null || !shape;
+  const options = [new Option('Whole neck', '')];
+  const groups = { caged: 'CAGED shapes', pent: 'Pentatonic positions', '3nps': '3 notes per string' };
+  for (const [system, label] of Object.entries(groups)) {
+    const list = available.filter((p) => p.system === system);
+    if (list.length === 0) continue;
+    const og = document.createElement('optgroup');
+    og.label = label;
+    for (const p of list) og.appendChild(new Option(`${p.label} (frets ${p.from} to ${p.to})`, p.id));
+    options.push(og);
+  }
+  select.replaceChildren(...options);
+  select.value = state.position;
+  select.disabled = available.length === 0;
+  if (!hasStandardSpacing(tunings.get(state.tuning).strings)) {
+    help.textContent = 'Positions need standard tuning or half step down: the shapes change when a string is retuned.';
+  } else if (position) {
+    help.textContent = POSITION_HELP[position.system](position);
+  } else {
+    help.textContent = '';
+  }
+}
+
+function drawVoicings(active) {
+  const card = $('voicings');
+  const shape = shapes.get(state.shape);
+  const clear = $('fb-voicing-clear');
+  clear.hidden = active === null;
+  if (drill || !shape || shape.kind !== 'chord') { card.hidden = true; return; }
+  card.hidden = false;
+  const name = `${display(state.root)}${display(shape.symbol)}`;
+  $('h-voicings').textContent = `Chord shapes for ${name}`;
+  const list = $('fb-voicing-list');
+  list.replaceChildren();
+  const voicings = currentVoicings();
+  const help = $('fb-voicings-help');
+  help.hidden = voicings.length === 0;
+  if (voicings.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = state.tuning === 'standard'
+      ? `No chord shapes are stored for ${shape.name} chords yet.`
+      : 'Chord shapes are stored for standard tuning. Choose Standard as the tuning to see them.';
+    list.appendChild(li);
+    return;
+  }
+  for (const { row, placed } of voicings) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cd-card';
+    b.setAttribute('aria-pressed', String(active !== null && active.row.code === row.code));
+    const title = row.is_movable ? row.name : `${row.name} (${display(row.fixed_root)})`;
+    const frets = fretList(placed);
+    b.setAttribute('aria-label', `${name}, ${title}, frets ${frets.replace(/x/g, 'muted')}`);
+    b.appendChild(renderDiagram(placed, { label: `${name} ${title}`, leftHanded: state.lefty }));
+    const cap = document.createElement('span');
+    cap.className = 'cd-caption';
+    cap.textContent = title;
+    const sub = document.createElement('span');
+    sub.className = 'cd-frets';
+    sub.textContent = frets;
+    b.append(cap, sub);
+    b.addEventListener('click', () => {
+      state.voicing = row.code;
+      strum(placed);
+      draw();
+      $('fb-board').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    li.appendChild(b);
+    list.appendChild(li);
+  }
+}
+
+/** Plays a placed voicing low string to high, like a quick downstroke. */
+function strum(placed) {
+  if (!state.sound) return;
+  placed.strings.filter((x) => x !== null).forEach((x, i) => pluck(x.midi, i * 0.045));
 }
 
 function shapeTitle(shape, root) {
@@ -278,7 +416,8 @@ function activate(s, f, info) {
   const where = `string ${s}, fret ${f}`;
   const out = $('fb-tapped');
   if (c) {
-    out.textContent = `${display(c.octaveName)}: ${display(c.token)}, ${c.intervalName} (${c.roleLabel}) · ${where}`;
+    const outside = c.outside ? ` · outside this ${state.voicing === null ? 'position' : 'chord shape'}` : '';
+    out.textContent = `${display(c.octaveName)}: ${display(c.token)}, ${c.intervalName} (${c.roleLabel}) · ${where}${outside}`;
   } else {
     const pc = mod12(midi);
     const sharp = pcName(pc, false);

@@ -15,6 +15,8 @@ final class FakeFretboardRepository implements FretboardRepository
     public array $chords = [];
     /** @var array<int,array<string,mixed>> */
     public array $scales = [];
+    /** @var array<int,array<string,mixed>> */
+    public array $voicings = [];
     /** @var array<string,mixed>|null */
     public ?array $settings = ['tuning_code' => null, 'fret_count' => 15, 'label_mode' => 'note', 'left_handed' => 0];
     /** @var array<int,array<int,mixed>> */
@@ -28,7 +30,7 @@ final class FakeFretboardRepository implements FretboardRepository
         }
         usort($repo->tunings, static fn (array $a, array $b): int => $b['is_standard'] <=> $a['is_standard']);
         foreach (SeedReader::chordTypes() as $c) {
-            $repo->chords[] = ['code' => $c['code'], 'name' => $c['name'], 'symbol' => $c['symbol'], 'family' => $c['family'], 'formula' => $c['formula']];
+            $repo->chords[] = ['code' => $c['code'], 'name' => $c['name'], 'symbol' => $c['symbol'], 'family' => $c['family'], 'formula' => $c['formula'], 'essential_tones' => $c['essential']];
         }
         $scales = SeedReader::scaleTypes();
         $byId = [];
@@ -40,6 +42,9 @@ final class FakeFretboardRepository implements FretboardRepository
                 'code' => $s['code'], 'name' => $s['name'], 'formula' => $s['formula'], 'is_mode' => $s['isMode'] ? 1 : 0,
                 'mode_degree' => $s['modeDegree'], 'parent_name' => $s['parent'] === null ? null : $byId[$s['parent']]['name'],
             ];
+        }
+        foreach (SeedReader::voicings() as $v) {
+            $repo->voicings[] = ['chord_code' => $v['chord'], 'tuning_code' => 'standard'] + $v;
         }
         return $repo;
     }
@@ -57,6 +62,11 @@ final class FakeFretboardRepository implements FretboardRepository
     public function scaleTypes(): array
     {
         return $this->scales;
+    }
+
+    public function voicings(): array
+    {
+        return $this->voicings;
     }
 
     public function settings(int $userId): ?array

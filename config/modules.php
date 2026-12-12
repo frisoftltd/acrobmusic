@@ -6,5 +6,6 @@ declare(strict_types=1);
 return [
     \App\Modules\Dashboard\DashboardModule::class,
     \App\Modules\Fretboard\FretboardModule::class,
+    \App\Modules\Progressions\ProgressionsModule::class,
     \App\Modules\Library\LibraryModule::class,
 ];

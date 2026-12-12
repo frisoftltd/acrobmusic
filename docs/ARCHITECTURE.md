@@ -153,6 +153,26 @@ Theory engine: `theory/interval.js`, `pitch.js`, `speller.js` and `fretboard/mod
 
 Caching: `asset()` adds `?v=<content hash>` to stylesheet and script URLs. ES modules imported by the page script cannot carry that version, so the server must send `Cache-Control: no-cache` for `.js` files (see briefing 04).
 
+## Chord and scale visualization (build step 5)
+
+Theory (pure, tested with `node --test` and PHPUnit against `tests/fixtures/theory/positions.json`, hand-checked):
+
+- `theory/positions.js` / `src/Theory/Positions.php`. Positions are offered only when the six strings are spaced like standard tuning (standard, half step down).
+  - CAGED windows: four frets around each of the five CAGED shapes, anchored on the root. C and G shapes: root fret r on string 5 / 6, frets r-3 to r. A and E shapes: root on string 5 / 6, frets r-1 to r+2. D shape: root on string 4, frets r to r+3. r is the lowest root fret where the chord shape fits above the nut. Offered for every chord (arpeggio positions) and scale. C major: C 0-3, A 2-5, G 5-8, E 7-10, D 10-13.
+  - Pentatonic positions (5): start on each scale note on string 6, two notes per string, moving up in pitch, at the lowest fret with no note below the nut. A minor position 1 = frets 5 to 8.
+  - Blues scales: the pentatonic box they contain plus each added note on the string whose range holds it (A blues position 1 adds 5/6 and 3/8).
+  - Three notes per string (7 patterns) for every seven-note scale. Eight-note scales get CAGED windows only.
+- `theory/voicing.js` / `src/Theory/Voicing.php`: parses a `chord_voicings` row, checks it (every note in the formula, every essential tone present, root on root_string, bass matches the inversion, fingers 1-4 rise with the fret, one finger per fret, stretch at most 4 frets, open strings only in open shapes, three or more strings), and places movable shapes at a root (fretted notes from fret 1 to 15).
+- `theory/harmony.js` / `src/Theory/Harmony.php`: progression steps spelled in a key, Roman numerals, diatonic triads and 7th chords of a seven-note scale (matched to chord types by semitones), and (JS only) voice-leading choice of shapes.
+
+Data: `database/migrations/003_chord_voicings.sql` seeds 124 voicings for standard tuning covering all 33 chord types (open, CAGED barre, triad inversions on strings 3-2-1 and 4-3-2, shells, drop 2, drop 3, extended and altered shapes). `php bin/verify-voicings.php` checks every row and sets `verified_at`. The pages run the same check and leave out any failing row.
+
+Pages:
+
+- `/fretboard` gains a Position picker (whole neck, CAGED shapes, pentatonic positions, 3 notes per string; `?position=` in links) and, for chords, a "Chord shapes" card of SVG chord diagrams (`fretboard/diagram.js`): fingers in the dots, root as a square, x / o above, intervals below. Tapping one strums it and shows only that shape on the neck.
+- `/progressions` (module `src/Modules/Progressions`, nav "Progressions"): a curated progression in any of the 17 keys, spelled with Roman numerals (enharmonic key suggested when it needs fewer double accidentals), a chord shape per chord chosen to keep the hand near the chosen area ("Play around": open position, fret 5, fret 8), playback with tempo and loop, and "Chords in <key> <scale>" for major, Dorian, Mixolydian, natural, harmonic and melodic minor. Chord names link to the fretboard.
+- Skill pages: progressions link to "Play it in any key"; CAGED, pentatonic positions, scale positions, triad inversions and arpeggio positions skills link to the matching fretboard view.
+
 ## Build order
 
 1. Architecture  2. Database schema  3. Dashboard  4. Interactive fretboard  5. Chord and scale visualization  6. Lesson engine  7. Practice tracking  8. AI tutor  9. Full test pass of musical calculations

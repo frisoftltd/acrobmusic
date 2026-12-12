@@ -86,7 +86,15 @@ $sel = $f['selected'];
 <?php endif; ?>
     </div>
     <p class="muted small" id="fb-key-help">Square: the root. Solid circle: 3rd, 5th, 6th or 7th. Ring: 2nd, 4th, 9th, 11th, 13th and other colour tones.</p>
-    <p class="js-only"><button type="button" class="button" id="fb-play">Play the scale</button></p>
+    <div class="fb-position js-only" id="fb-position-field">
+      <label for="fb-position">Position</label>
+      <select id="fb-position"><option value="">Whole neck</option></select>
+      <p class="muted small" id="fb-position-help" aria-live="polite"></p>
+    </div>
+    <p class="js-only fb-stage-buttons">
+      <button type="button" class="button" id="fb-play">Play the scale</button>
+      <button type="button" class="button" id="fb-voicing-clear" hidden>Show every chord tone again</button>
+    </p>
   </div>
 
   <p class="fb-drill-banner js-only" id="fb-drill-banner" aria-hidden="true" hidden></p>
@@ -94,6 +102,12 @@ $sel = $f['selected'];
     <noscript><p class="empty">The interactive fretboard needs JavaScript. The notes of your choice are listed above.</p></noscript>
   </div>
   <p class="fb-tapped js-only" id="fb-tapped" aria-live="polite">Tap or click any fret to hear it and see what it is. With a keyboard, tab to the neck and use the arrow keys and Enter.</p>
+</section>
+
+<section class="card fb-voicings js-only" id="voicings" aria-labelledby="h-voicings" hidden>
+  <h2 id="h-voicings">Chord shapes</h2>
+  <p class="muted small" id="fb-voicings-help">Tap a shape to hear it strummed and see it on the neck. Numbers in the dots are fingers (1 index to 4 little finger); the square is the root; the row underneath names each string's interval. × = do not play, ○ = open string.</p>
+  <ul class="cd-grid" id="fb-voicing-list"></ul>
 </section>
 
 <section class="card fb-drill js-only" id="fb-drill" aria-labelledby="h-drill">

@@ -27,7 +27,7 @@ final class PdoFretboardRepository implements FretboardRepository
     public function chordTypes(): array
     {
         return $this->db->pdo()
-            ->query('SELECT code, name, symbol, family, formula FROM chord_types ORDER BY sort_order, id')
+            ->query('SELECT code, name, symbol, family, formula, essential_tones FROM chord_types ORDER BY sort_order, id')
             ->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -38,6 +38,21 @@ final class PdoFretboardRepository implements FretboardRepository
                 'SELECT s.code, s.name, s.formula, s.is_mode, s.mode_degree, p.name AS parent_name
                  FROM scale_types s LEFT JOIN scale_types p ON p.id = s.parent_scale_id
                  ORDER BY s.sort_order, s.id'
+            )
+            ->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function voicings(): array
+    {
+        return $this->db->pdo()
+            ->query(
+                'SELECT c.code AS chord_code, v.code, v.name, t.code AS tuning_code, v.voicing_system, v.caged_shape,
+                        v.inversion, v.root_string, v.is_movable, v.fixed_root, v.frets, v.fingers, v.difficulty
+                 FROM chord_voicings v
+                 JOIN chord_types c ON c.id = v.chord_type_id
+                 JOIN tunings t ON t.id = v.tuning_id
+                 WHERE t.user_id IS NULL
+                 ORDER BY c.sort_order, v.is_movable, v.difficulty, v.id'
             )
             ->fetchAll(PDO::FETCH_ASSOC);
     }

@@ -128,10 +128,11 @@ $d = $k['detail'];
     </li>
 <?php endforeach; ?>
   </ol>
-  <p class="muted small">Numerals are relative to the key's tonic; each block is as wide as its beats. Spelling the chords in a chosen key arrives with the theory engine (build step 5).</p>
+  <p class="muted small">Numerals are relative to the key's tonic; each block is as wide as its beats.</p>
 <?php if ($d['notes'] !== null): ?>
   <p><?= e($d['notes']) ?></p>
 <?php endif; ?>
+  <p><a class="button" href="<?= e($d['playHref']) ?>">Play it in any key</a></p>
 </section>
 
 <?php else: ?>

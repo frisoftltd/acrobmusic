@@ -399,6 +399,64 @@ body.js .no-js { display: none !important; }
 .fb-drill.drilling { border-color: var(--accent); }
 .fb-drill .button, .fb-stage .button, .skill-head ~ .card .button { min-height: 2.75rem; }
 
+/* ---------- Positions and chord diagrams (step 5) ---------- */
+
+.fb-position { display: flex; flex-direction: column; gap: .3rem; margin: .25rem 0 .75rem; max-width: 30rem; }
+.fb-position label { font-weight: 600; font-size: .9rem; }
+.fb-position select, .pg-controls select, .pg-controls input {
+  min-height: 2.75rem; padding: .45rem .6rem; border-radius: 10px;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--field); font: inherit;
+}
+.fb-position select:disabled { opacity: .6; }
+#fb-position-help:empty { display: none; }
+.fb-stage-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.cd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr)); gap: .6rem; list-style: none; margin-top: .5rem; }
+.cd-grid .empty { grid-column: 1 / -1; }
+.cd-card {
+  display: flex; flex-direction: column; align-items: center; gap: .2rem; width: 100%; height: 100%;
+  padding: .5rem .4rem .6rem; border-radius: 12px; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text); font: inherit;
+}
+.cd-card:hover { border-color: var(--accent); }
+.cd-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.cd-caption { font-size: .85rem; font-weight: 600; text-align: center; line-height: 1.3; }
+.cd-frets { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .05em; }
+.cd-svg { display: block; width: 100%; max-width: 9rem; height: auto; }
+.cd-nut { stroke: var(--fb-string); }
+.cd-fret { stroke: var(--fb-fret); }
+.cd-string { stroke: var(--fb-string); }
+.cd-base, .cd-top { fill: var(--muted); font: 700 12px var(--font); }
+.cd-token { fill: var(--muted); font: 600 11px var(--font); }
+.cd-dot rect, .cd-dot circle { fill: var(--role, var(--role-colour)); stroke: var(--bg); stroke-width: 1.5; }
+.cd-open { fill: none; stroke: var(--role, var(--role-colour)); }
+.cd-finger { fill: var(--accent-text); font: 700 11px var(--font); }
+
+/* Progressions page */
+.pg-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1rem; margin-top: 1rem; align-items: end; }
+.pg-controls .field { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+.pg-controls .field-wide { grid-column: 1 / -1; }
+.pg-controls label { font-weight: 600; font-size: .9rem; }
+.pg-chords { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr)); gap: .6rem; list-style: none; margin: .75rem 0; }
+.pg-chord { display: flex; flex-direction: column; gap: .2rem; padding: .6rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.pg-chord.playing { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.pg-roman { color: var(--accent); font-weight: 700; font-size: 1.05rem; }
+.pg-symbol { font-weight: 700; font-size: 1.15rem; }
+.pg-notes, .pg-beats { color: var(--muted); font-size: .85rem; }
+.pg-chord .cd-card { margin-top: .3rem; }
+.pg-play { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.pg-play .button { min-height: 2.75rem; }
+.pg-play label { font-weight: 600; font-size: .9rem; }
+.pg-play select { min-height: 2.75rem; padding: .45rem .6rem; border-radius: 10px; background: var(--surface-2); color: var(--text); border: 1px solid var(--field); font: inherit; }
+.pg-play .pg-loop { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; font-weight: 400; cursor: pointer; }
+.pg-loop input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+.pg-shape.empty { font-size: .85rem; }
+.table-wrap { overflow-x: auto; }
+.pg-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.pg-table th, .pg-table td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.pg-table th { color: var(--muted); font-weight: 600; font-size: .85rem; }
+.pg-table td.pg-roman { white-space: nowrap; }
+
 /* ---------- Motion: only when the user has not asked for less ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -418,6 +476,7 @@ body.js .no-js { display: none !important; }
   .fb-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fb-controls .field-wide { grid-column: span 2; }
   .fb-controls .field-wide-phone { grid-column: auto; }
+  .pg-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .hero-inner { padding: 2rem 1.75rem 1.6rem; }
   .tiles { grid-template-columns: repeat(3, 1fr); }
   .grid.pillars, .grid.panels { grid-template-columns: repeat(2, 1fr); }

@@ -19,8 +19,11 @@ use App\Core\Config;
 use App\Core\Db;
 use App\Modules\Fretboard\FretboardService;
 use App\Modules\Fretboard\PdoFretboardRepository;
+use App\Modules\Progressions\PdoProgressionsRepository;
+use App\Modules\Progressions\ProgressionsService;
 use App\Theory\FretPositions;
 use App\Theory\Pitch;
+use App\Theory\Positions;
 use App\Theory\Speller;
 
 $email = strtolower(trim($argv[1] ?? ''));
@@ -63,6 +66,21 @@ try {
     $std = $data['tunings'][0]['strings'];
     $cells = FretPositions::positions($std, 5, 'E', $shapes['chord:7#9']);
     echo '  E 7#9, frets 0-5: ' . implode(' ', array_map(static fn (array $c): string => "{$c['string']}/{$c['fret']}={$c['octaveName']}", $cells)) . "\n";
+
+    // Step 5: positions, voicings and progressions
+    $cell = static fn (array $c): string => "{$c['string']}/{$c['fret']}";
+    foreach (Positions::forShape($std, 'A', $shapes['scale:minor_pentatonic'], 'scale') as $p) {
+        if ($p['id'] === 'pent-1') {
+            echo '  A minor pentatonic position 1: ' . implode(' ', array_map($cell, $p['cells'])) . "\n";
+        }
+    }
+    $windows = array_map(static fn (array $w): string => "{$w['shape']} {$w['from']}-{$w['to']}", Positions::cagedWindows($std, 'C'));
+    echo '  C CAGED windows: ' . implode(', ', $windows) . "\n";
+    echo '  Voicings sent to the page: ' . count($data['voicings']) . ' (every one passed the theory and fingering check)' . "\n";
+    $prog = (new ProgressionsService(new PdoProgressionsRepository($db)))->page(['p' => 'major-ii-v-i', 'key' => 'Bb']);
+    echo '  Major ii-V-I in Bb: ' . implode(' ', array_column($prog['chords'], 'symbol')) . ' = ' . implode(' ', array_column($prog['chords'], 'roman')) . "\n";
+    $prog = (new ProgressionsService(new PdoProgressionsRepository($db)))->page(['key' => 'A', 'scale' => 'harmonic_minor']);
+    echo '  A harmonic minor 7th chords: ' . implode(' ', array_map(static fn (array $d): string => $d['seventh']['symbol'], $prog['diatonic'])) . "\n";
     echo "OK\n";
 } catch (Throwable $e) {
     fwrite(STDERR, 'FAILED: ' . $e->getMessage() . "\n");

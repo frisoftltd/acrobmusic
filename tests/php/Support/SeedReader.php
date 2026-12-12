@@ -74,7 +74,7 @@ final class SeedReader
     {
         $block = self::block('INSERT INTO progressions', 'INSERT INTO pillars');
         preg_match_all(
-            "/\(\s*'([a-z0-9-]+)',\s*'((?:[^']|'')*)',\s*'[a-z]+',\s*'[a-z_]+',\s*'(\[.*?\])'/s",
+            "/\(\s*'([a-z0-9-]+)',\s*'((?:[^']|'')*)',\s*'([a-z]+)',\s*'([a-z_]+)',\s*'(\[.*?\])',\s*'((?:[^']|'')*)'\)/s",
             $block,
             $m,
             PREG_SET_ORDER
@@ -84,7 +84,11 @@ final class SeedReader
             $out[$r[1]] = [
                 'code' => $r[1],
                 'name' => str_replace("''", "'", $r[2]),
-                'steps' => json_decode($r[3], true, 512, JSON_THROW_ON_ERROR),
+                'tonality' => $r[3],
+                'style' => $r[4],
+                'stepsJson' => $r[5],
+                'steps' => json_decode($r[5], true, 512, JSON_THROW_ON_ERROR),
+                'notes' => str_replace("''", "'", $r[6]),
             ];
         }
         return $out;
@@ -100,5 +104,31 @@ final class SeedReader
             $out[$r[2]] = ['id' => (int) $r[1], 'code' => $r[2], 'name' => $r[3], 'strings' => $r[4], 'isStandard' => $r[5] === '1'];
         }
         return $out;
+    }
+
+    /**
+     * Rows of database/migrations/003_chord_voicings.sql with their column names.
+     *
+     * @return array<int,array<string,int|string|null>>
+     */
+    public static function voicings(): array
+    {
+        $sql = (string) file_get_contents(dirname(__DIR__, 3) . '/database/migrations/003_chord_voicings.sql');
+        $cols = ['chord', 'code', 'name', 'voicing_system', 'caged_shape', 'inversion', 'root_string', 'is_movable', 'fixed_root', 'frets', 'fingers', 'difficulty'];
+        $rows = [];
+        foreach (explode("\n", $sql) as $line) {
+            if (preg_match('/^\s*(?:UNION ALL )?SELECT (?!c\.id)(.+)$/', $line, $m) !== 1) {
+                continue;
+            }
+            preg_match_all("/NULL|'((?:[^']|'')*)'|(-?\\d+)/", $m[1], $t, PREG_SET_ORDER);
+            $vals = array_map(static function (array $x): int|string|null {
+                if ($x[0] === 'NULL') {
+                    return null;
+                }
+                return isset($x[2]) && $x[2] !== '' ? (int) $x[2] : str_replace("''", "'", $x[1]);
+            }, $t);
+            $rows[] = array_combine($cols, array_slice($vals, 0, 12));
+        }
+        return $rows;
     }
 }

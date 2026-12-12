@@ -40,6 +40,7 @@ final class FretboardRoutesTest extends TestCase
         $library = FakeLibraryRepository::fromSeed();
         $library->skills[] = ['id' => 9001, 'code' => 'fb-note-names', 'name' => 'Note names across the neck', 'kind' => 'fretboard', 'pillar_id' => 1, 'sort_order' => 10];
         $library->skills[] = ['id' => 9002, 'code' => 'fb-octaves', 'name' => 'Octave relationships', 'kind' => 'fretboard', 'pillar_id' => 1, 'sort_order' => 20];
+        $library->skills[] = ['id' => 9003, 'code' => 'fb-caged', 'name' => 'CAGED system', 'kind' => 'fretboard', 'pillar_id' => 1, 'sort_order' => 40];
         return new App($config, $services, [
             new DashboardModule(new FakeDashboardRepository(), $library),
             new FretboardModule($this->fretboard),
@@ -105,7 +106,9 @@ final class FretboardRoutesTest extends TestCase
             $b = $this->get('/skills/' . rawurlencode($code))->body;
             $this->assertStringContainsString('<a class="button" href="' . $href . '">See it on the fretboard</a>', $b, $code);
         }
-        $this->assertStringNotContainsString('See it on the fretboard', $this->get('/skills/prog-major-ii-v-i')->body, 'progressions are not drawn yet');
+        $prog = $this->get('/skills/prog-major-ii-v-i')->body;
+        $this->assertStringNotContainsString('See it on the fretboard', $prog);
+        $this->assertStringContainsString('<a class="button" href="/progressions?p=major-ii-v-i">Play it in any key</a>', $prog);
     }
 
     public function testTheNoteNamesSkillLinksToTheDrill(): void
@@ -113,6 +116,7 @@ final class FretboardRoutesTest extends TestCase
         $this->session->set('uid', 7);
         $this->assertStringContainsString('<a class="button" href="/fretboard?drill=1">Practise with the Find the note drill</a>', $this->get('/skills/fb-note-names')->body);
         $this->assertStringNotContainsString('drill=1', $this->get('/skills/fb-octaves')->body);
+        $this->assertStringContainsString('<a class="button" href="/fretboard?root=C&amp;shape=scale%3Amajor&amp;position=caged-C">Explore the five CAGED shapes on the fretboard</a>', $this->get('/skills/fb-caged')->body);
     }
 
     /** @param array<string,mixed> $post */

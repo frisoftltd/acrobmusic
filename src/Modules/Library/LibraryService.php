@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Library;
 
 use App\Modules\Fretboard\FretboardService;
+use App\Modules\Progressions\ProgressionsService;
 use App\Modules\Progress\MasteryLevel;
 use App\Modules\Progress\MasteryStats;
 use App\Theory\Formula;
@@ -45,6 +46,11 @@ final class LibraryService
     /** Concept skills that already have a tool on the fretboard page. */
     public const FRETBOARD_TOOLS = [
         'fb-note-names' => ['href' => '/fretboard?drill=1', 'label' => 'Practise with the Find the note drill'],
+        'fb-caged' => ['href' => '/fretboard?root=C&shape=scale%3Amajor&position=caged-C', 'label' => 'Explore the five CAGED shapes on the fretboard'],
+        'fb-pentatonic-positions' => ['href' => '/fretboard?root=A&shape=scale%3Aminor_pentatonic&position=pent-1', 'label' => 'Explore the five pentatonic positions'],
+        'fb-scale-positions' => ['href' => '/fretboard?root=G&shape=scale%3Amajor&position=3nps-1', 'label' => 'Explore major scale positions (CAGED and 3 notes per string)'],
+        'fb-triad-inversions' => ['href' => '/fretboard?root=C&shape=chord%3Amaj#voicings', 'label' => 'See triad inversions as chord shapes'],
+        'fb-arpeggio-positions' => ['href' => '/fretboard?root=A&shape=chord%3Am7&position=caged-E', 'label' => 'Explore arpeggio positions'],
     ];
 
     public function __construct(private readonly LibraryRepository $repo)
@@ -319,6 +325,7 @@ final class LibraryService
             'length' => $length,
             'notes' => $p['notes'] === null ? null : (string) $p['notes'],
             'timeline' => $timeline,
+            'playHref' => ProgressionsService::href((string) $p['code']),
         ];
     }
 }
