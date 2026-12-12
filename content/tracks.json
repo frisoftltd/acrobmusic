@@ -19,5 +19,19 @@
     "name": "Lead guitar technique",
     "description": "The physical vocabulary of a lead player: slides, legato, trills, bends, vibrato, muting, picking, double stops and octaves. Each one drilled slowly, then used in real phrases.",
     "order": 30
+  },
+  {
+    "code": "harmony-sevenths",
+    "pillar": "harmony",
+    "name": "Seventh chords and the ii-V-I",
+    "description": "The chords of a key and the progression at the centre of jazz, soul and Latin harmony, played with real comping voicings.",
+    "order": 10
+  },
+  {
+    "code": "harmony-colour",
+    "pillar": "harmony",
+    "name": "Extensions, voice leading and substitution",
+    "description": "Ninths and thirteenths, smooth voice leading and the tritone substitution: the sounds of modern jazz, R&B and neo-soul.",
+    "order": 20
   }
 ]

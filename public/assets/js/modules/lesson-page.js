@@ -130,17 +130,20 @@ function at(sec, fn) {
 /** Plays one phrase event (a note, or notes struck together) `d` seconds from now. */
 function playEvent(e, d, beat) {
   const dur = e.beats * beat;
-  for (const n of e.notes) {
+  // Three or more notes together are a chord: strum them quickly from the lowest string up.
+  const strum = e.notes.length >= 3 ? 0.014 : 0;
+  e.notes.forEach((n, k) => {
+    const at = d + strum * (e.notes.length - 1 - k);
     if (n.dead) {
-      pluck(midiOf(n.string, 0) + 5, d, { dead: true });
-      continue;
+      pluck(midiOf(n.string, 0) + 5, at, { dead: true });
+      return;
     }
     const opts = { dur, muted: e.palmMute, vibrato: e.vibrato && !e.palmMute };
     if (n.bend !== null && !n.prebend) opts.bendFrom = n.fromMidi;
     if (n.release) { opts.releaseTo = n.fromMidi; opts.releaseAt = dur * 0.55; }
-    if (e.notes.length > 1) opts.gain = 0.22;
-    pluck(n.midi, d, opts);
-  }
+    if (e.notes.length > 1) opts.gain = e.notes.length >= 3 ? 0.15 : 0.22;
+    pluck(n.midi, at, opts);
+  });
 }
 
 function setupPhrase(fig, m, n) {

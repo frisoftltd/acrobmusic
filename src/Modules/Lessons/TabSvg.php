@@ -90,7 +90,9 @@ final class TabSvg
         // Chord names
         foreach ($m['chords'] as $c) {
             if ($c['start'] >= $from - 1e-9 && $c['start'] < $to - 1e-9) {
-                $svg .= '<text class="tab-chord" x="' . $f(self::x((float) $c['start'], $from) - 6) . '" y="12">' . e($c['symbol']) . '</text>';
+                // Keep the name inside the drawing when a chord arrives late in the line (a push).
+                $cx = min(self::x((float) $c['start'], $from) - 6, $w - 4 - 7.5 * mb_strlen((string) $c['symbol']));
+                $svg .= '<text class="tab-chord" x="' . $f($cx) . '" y="12">' . e($c['symbol']) . '</text>';
             } elseif ($c['start'] < $from && $c['start'] + $c['beats'] > $from + 1e-9) {
                 $svg .= '<text class="tab-chord held" x="' . $f(self::LEFT + 2) . '" y="12">(' . e($c['symbol']) . ')</text>';
             }
