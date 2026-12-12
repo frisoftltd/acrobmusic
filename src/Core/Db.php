@@ -8,6 +8,8 @@ use PDO;
 
 /**
  * Lazy PDO connection (utf8mb4, exceptions on error, real prepared statements).
+ * The session time zone is UTC, so CURRENT_TIMESTAMP and stored DATETIMEs are UTC.
+ * Convert to the user's time zone only for display and for "today".
  */
 class Db
 {
@@ -26,7 +28,7 @@ class Db
                 $this->config->get('DB_PORT') ?: '3306',
                 $this->config->require('DB_NAME')
             );
-            $this->pdo = new PDO(
+            $pdo = new PDO(
                 $dsn,
                 $this->config->require('DB_USER'),
                 $this->config->get('DB_PASS') ?? '',
@@ -36,6 +38,8 @@ class Db
                     PDO::ATTR_EMULATE_PREPARES => false,
                 ]
             );
+            $pdo->exec("SET time_zone = '+00:00'");
+            $this->pdo = $pdo;
         }
         return $this->pdo;
     }

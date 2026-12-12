@@ -26,4 +26,19 @@ final class RequestTest extends TestCase
     {
         $this->assertSame('/a b', (new Request('GET', '/a%20b'))->path);
     }
+
+    public function testPostCookiesIpAndHttpsDefaultsAndValues(): void
+    {
+        $plain = new Request('GET', '/');
+        $this->assertSame([], $plain->post);
+        $this->assertSame([], $plain->cookies);
+        $this->assertSame('', $plain->ip);
+        $this->assertFalse($plain->isHttps);
+
+        $r = new Request('POST', '/login', [], ['a' => '1'], ['c' => '2'], '10.1.2.3', true);
+        $this->assertSame(['a' => '1'], $r->post);
+        $this->assertSame(['c' => '2'], $r->cookies);
+        $this->assertSame('10.1.2.3', $r->ip);
+        $this->assertTrue($r->isHttps);
+    }
 }

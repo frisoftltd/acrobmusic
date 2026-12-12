@@ -29,6 +29,23 @@ final class Response
         return new self($status, $body, ['Content-Type' => 'text/plain; charset=utf-8']);
     }
 
+    /** @param array<string,string> $headers extra headers */
+    public static function html(string $body, int $status = 200, array $headers = []): self
+    {
+        return new self($status, $body, $headers + [
+            'Content-Type' => 'text/html; charset=utf-8',
+            'Content-Security-Policy' => "default-src 'self'; frame-ancestors 'none'; form-action 'self'",
+            'X-Frame-Options' => 'DENY',
+            'Referrer-Policy' => 'same-origin',
+        ]);
+    }
+
+    /** @param array<string,string> $headers extra headers */
+    public static function redirect(string $to, int $status = 303, array $headers = []): self
+    {
+        return new self($status, '', $headers + ['Location' => $to]);
+    }
+
     public function send(): void
     {
         http_response_code($this->status);

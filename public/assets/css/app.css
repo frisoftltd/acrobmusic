@@ -1,0 +1,128 @@
+/* Guitar Mastery: one stylesheet, mobile first, light and dark. */
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --text: #1c1b18;
+  --muted: #5d5a52;
+  --line: #d9d6cc;
+  --accent: #1d5fa8;
+  --accent-text: #ffffff;
+  --alert-bg: #fde8e6;
+  --alert-text: #8a1c12;
+  /* Mastery levels. Always shown together with a text label. */
+  --lv0: #b9b5a9;
+  --lv1: #6aa0d6;
+  --lv2: #2f9aa0;
+  --lv3: #d19a1f;
+  --lv4: #2e8b4f;
+  --radius: 10px;
+  --gap: 1rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14130f;
+    --surface: #1f1d18;
+    --text: #efede6;
+    --muted: #aaa699;
+    --line: #38352c;
+    --accent: #7db3ea;
+    --accent-text: #0e1620;
+    --alert-bg: #3a1b18;
+    --alert-text: #ffb4aa;
+    --lv0: #6f6b60;
+    --lv1: #5b8fc4;
+    --lv2: #3fb0b7;
+    --lv3: #e0b04a;
+    --lv4: #52b774;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+a { color: var(--accent); }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--surface); padding: .5rem; z-index: 10; }
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  padding: .75rem var(--gap);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 700; color: var(--text); text-decoration: none; margin-right: auto; }
+.site-header nav ul { display: flex; gap: 1rem; list-style: none; margin: 0; padding: 0; }
+.site-header nav a { color: var(--text); }
+.site-header nav a[aria-current="page"] { font-weight: 700; text-decoration: none; border-bottom: 2px solid var(--accent); }
+.signout { margin: 0; }
+.signout button {
+  background: none; border: 1px solid var(--line); color: var(--text);
+  border-radius: 6px; padding: .35rem .7rem; font: inherit; cursor: pointer;
+}
+
+main { max-width: 56rem; margin: 0 auto; padding: var(--gap); }
+h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.15rem; margin: 0 0 .75rem; }
+h3 { font-size: 1rem; margin: 0 0 .5rem; }
+.page-head { margin: .5rem 0 var(--gap); }
+.muted { color: var(--muted); }
+.empty { color: var(--muted); font-style: italic; margin: 0; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--gap);
+  margin-bottom: var(--gap);
+}
+.card.narrow { max-width: 24rem; margin: 2rem auto; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--gap); margin: 0; }
+.stats div { margin: 0; }
+.stats dt { color: var(--muted); font-size: .85rem; }
+.stats dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+
+.pillar + .pillar { border-top: 1px solid var(--line); margin-top: var(--gap); padding-top: var(--gap); }
+.pillar p { margin: .35rem 0 0; }
+
+.levelbar { display: block; width: 100%; height: .8rem; border-radius: 4px; background: var(--line); }
+.levelbar rect.lv0, .swatch.lv0 { fill: var(--lv0); background: var(--lv0); }
+.levelbar rect.lv1, .swatch.lv1 { fill: var(--lv1); background: var(--lv1); }
+.levelbar rect.lv2, .swatch.lv2 { fill: var(--lv2); background: var(--lv2); }
+.levelbar rect.lv3, .swatch.lv3 { fill: var(--lv3); background: var(--lv3); }
+.levelbar rect.lv4, .swatch.lv4 { fill: var(--lv4); background: var(--lv4); }
+
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; list-style: none; margin: .5rem 0 0; padding: 0; font-size: .9rem; }
+.swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .35rem; }
+
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding: .45rem 0; border-top: 1px solid var(--line); }
+.rows li:first-child { border-top: 0; }
+
+.form { display: grid; gap: .5rem; }
+.form label { font-weight: 600; margin-top: .5rem; }
+.form input {
+  font: inherit; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--text);
+}
+.form input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button.primary {
+  margin-top: 1rem; font: inherit; font-weight: 600; padding: .7rem 1rem; border: 0; border-radius: 6px;
+  background: var(--accent); color: var(--accent-text); cursor: pointer;
+}
+.alert { background: var(--alert-bg); color: var(--alert-text); padding: .6rem .8rem; border-radius: 6px; margin: 0 0 .5rem; }
+
+@media (min-width: 40rem) {
+  main { padding: 1.5rem; }
+  h1 { font-size: 1.9rem; }
+}

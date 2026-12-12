@@ -9,7 +9,7 @@ Stack: PHP 8.2+, MySQL 8 / MariaDB 10.6+, vanilla JavaScript (ES modules), HTML 
 | --- | --- | --- |
 | 1 | Application architecture | Done ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) |
 | 2 | Database schema | Done (`database/`) |
-| 3 | Learning dashboard | Not started |
+| 3 | Learning dashboard | Done |
 | 4 | Interactive fretboard | Not started |
 | 5 | Chord and scale visualization | Not started |
 | 6 | Lesson engine | Not started |
@@ -26,6 +26,25 @@ mysql -u <user> -p <database> < database/seed_reference.sql
 
 `seed_reference.sql` holds verified theory reference data only (tunings, 33 chord types, 28 scales and modes,
 chord-to-scale options, 15 progressions, pillars and skills). It contains no lessons or placeholder content.
+
+## First login
+
+The dashboard needs a signed-in user. A fresh install gets the `login_attempts` table from `schema.sql`. After loading the schema and seed:
+
+```
+# existing database only: add the sign-in throttle table once
+mysql -u <user> -p <database> < database/migrations/001_login_attempts.sql
+
+# create your login (asks for email, display name and a password of 12+ characters)
+php bin/create-user.php
+
+# optional: run every dashboard query against the real database
+php bin/check-dashboard.php you@example.com
+```
+
+`php bin/create-user.php --reset` changes the password of an existing email. The password prompt is hidden and needs a Linux terminal, so run it on the server.
+
+PHP tests need no database: `composer install`, then `vendor/bin/phpunit`.
 
 ## Theory checks
 

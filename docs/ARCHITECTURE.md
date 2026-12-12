@@ -94,9 +94,23 @@ Claude via the official Anthropic PHP SDK, model `claude-opus-5-5` by default (s
 
 ## Database
 
-26 tables in seven groups (users; theory reference; curriculum; skills and mastery; practice; ear training; AI tutor). See `database/schema.sql`. Constraints enforce: AI lessons are drafts, completed lessons have all eight sections, sessions are 30/45/60/90 minutes, practice items come from exactly one exercise or challenge, skills reference the right kind of item, levels 0-4.
+27 tables in eight groups (users; theory reference; curriculum; skills and mastery; practice; ear training; AI tutor; security: the sign-in throttle table `login_attempts`). See `database/schema.sql`. Constraints enforce: AI lessons are drafts, completed lessons have all eight sections, sessions are 30/45/60/90 minutes, practice items come from exactly one exercise or challenge, skills reference the right kind of item, levels 0-4.
 
 Tested on MariaDB 10.11; not yet run on MySQL 8.
+
+## Dashboard
+
+The dashboard (`GET /dashboard`, module `src/Modules/Dashboard`) is read-only: it never changes a skill level. It needs a signed-in user (email and password, PHP session, CSRF token on every POST; five failed sign-ins from one IP in 15 minutes lock that IP out). Panels, in order:
+
+- Practice: current streak, sessions and minutes in the last 7 days.
+- Skills by pillar: a stacked bar of levels 0-4 with a text legend, skills at Proficient or above, lessons completed of published.
+- Continue learning: up to three lessons in progress, with sections done out of eight.
+- Reviews due: mastered skills whose review date has come.
+- Recent assessments: the last five finished attempts.
+- Ear training: accuracy per exercise type over the last 30 days.
+- Reference library: counts of chord types, scales and modes, curated progressions and built-in tunings.
+
+Each panel shows real query results or an honest empty state that names the build step that will fill it. "Today" and the streak use the user's time zone; the database session runs in UTC.
 
 ## Build order
 

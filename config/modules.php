@@ -1,0 +1,8 @@
+<?php
+
+declare(strict_types=1);
+
+// Enabled modules, in navigation order. Only list modules that are built.
+return [
+    \App\Modules\Dashboard\DashboardModule::class,
+];

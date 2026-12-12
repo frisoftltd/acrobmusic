@@ -1,0 +1,217 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Modules\Dashboard\DashboardService;
+use DateTimeImmutable;
+use DateTimeZone;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\FakeDashboardRepository;
+
+final class DashboardServiceTest extends TestCase
+{
+    private const USER = ['id' => 7, 'display_name' => 'Alex', 'timezone' => 'Africa/Kigali'];
+
+    private function build(FakeDashboardRepository $repo, array $user = self::USER, string $now = '2026-12-11 10:00:00'): array
+    {
+        return (new DashboardService($repo))->build($user, new DateTimeImmutable($now, new DateTimeZone('UTC')));
+    }
+
+    public function testEveryEmptyStateAppearsWithAnEmptyRepository(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->pillars = [['id' => 1, 'code' => 'soloing', 'name' => 'Soloing', 'priority' => 1]];
+        $d = $this->build($repo);
+
+        $this->assertSame(
+            'No practice logged yet. Practice sessions arrive with practice tracking (build step 7).',
+            $d['practice']['emptyMessage']
+        );
+        $this->assertSame('No skills defined for this pillar yet.', $d['pillars'][0]['skillsMessage']);
+        $this->assertSame(
+            'No lessons published yet. Lessons arrive with the lesson engine (build step 6).',
+            $d['pillars'][0]['lessonsMessage']
+        );
+        $this->assertSame('No lessons published yet (build step 6).', $d['continue']['emptyMessage']);
+        $this->assertSame(
+            'No reviews due. Skills come up for review 30 days after they are mastered.',
+            $d['reviews']['emptyMessage']
+        );
+        $this->assertSame('No assessments taken yet.', $d['assessments']['emptyMessage']);
+        $this->assertSame('No ear-training answers in the last 30 days.', $d['ear']['emptyMessage']);
+    }
+
+    public function testPillarsAreOrderedByPriority(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->pillars = [
+            ['id' => 1, 'code' => 'harmony', 'name' => 'Harmony', 'priority' => 2],
+            ['id' => 2, 'code' => 'soloing', 'name' => 'Soloing', 'priority' => 1],
+            ['id' => 5, 'code' => 'styles', 'name' => 'Styles', 'priority' => 6],
+            ['id' => 3, 'code' => 'scales', 'name' => 'Scales', 'priority' => 3],
+        ];
+        $names = array_column($this->build($repo)['pillars'], 'name');
+        $this->assertSame(['Soloing', 'Harmony', 'Scales', 'Styles'], $names);
+    }
+
+    public function testLevelCountsBarAndProficientTotals(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->pillars = [['id' => 1, 'code' => 'h', 'name' => 'H', 'priority' => 1]];
+        // Skills with no user_skills row arrive from the query as level 0.
+        $repo->skillLevelCounts = [
+            ['pillar_id' => 1, 'level' => 0, 'n' => 6],
+            ['pillar_id' => 1, 'level' => 3, 'n' => 3],
+            ['pillar_id' => 1, 'level' => 4, 'n' => 1],
+        ];
+        $p = $this->build($repo)['pillars'][0];
+
+        $this->assertSame(10, $p['skillTotal']);
+        $this->assertSame(4, $p['proficientPlus']);
+        $this->assertNull($p['skillsMessage']);
+        $counts = array_column($p['levels'], 'count', 'level');
+        $this->assertSame([0 => 6, 1 => 0, 2 => 0, 3 => 3, 4 => 1], $counts);
+        $labels = array_column($p['levels'], 'label');
+        $this->assertSame(['Not started', 'Introduced', 'Practising', 'Proficient', 'Mastered'], $labels);
+
+        // Segments are contiguous and fill the bar.
+        $end = 0.0;
+        foreach ($p['levels'] as $lv) {
+            $this->assertEqualsWithDelta($end, (float) $lv['x'], 0.011);
+            $end += (float) $lv['width'];
+        }
+        $this->assertEqualsWithDelta(100.0, $end, 0.05);
+    }
+
+    public function testPillarWithoutSkillsDoesNotDivideByZero(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->pillars = [['id' => 5, 'code' => 'styles', 'name' => 'Styles', 'priority' => 6]];
+        $p = $this->build($repo)['pillars'][0];
+
+        $this->assertSame(0, $p['skillTotal']);
+        $this->assertSame('No skills defined for this pillar yet.', $p['skillsMessage']);
+        foreach ($p['levels'] as $lv) {
+            $this->assertSame('0.00', $lv['width']);
+        }
+    }
+
+    public function testLessonCountsPerPillar(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->pillars = [
+            ['id' => 1, 'code' => 'a', 'name' => 'A', 'priority' => 1],
+            ['id' => 2, 'code' => 'b', 'name' => 'B', 'priority' => 2],
+        ];
+        $repo->published = [['pillar_id' => 1, 'n' => 4]];
+        $repo->completed = [['pillar_id' => 1, 'n' => 1]];
+        $d = $this->build($repo);
+
+        $this->assertSame(4, $d['pillars'][0]['lessonsPublished']);
+        $this->assertSame(1, $d['pillars'][0]['lessonsCompleted']);
+        $this->assertNull($d['pillars'][0]['lessonsMessage']);
+        $this->assertNotNull($d['pillars'][1]['lessonsMessage']);
+        // Lessons are published somewhere, so the empty state changes wording.
+        $this->assertSame('No lesson in progress.', $d['continue']['emptyMessage']);
+    }
+
+    public function testSectionBitCounts(): void
+    {
+        $this->assertSame(0, DashboardService::sectionsDone(0));
+        $this->assertSame(1, DashboardService::sectionsDone(1));
+        $this->assertSame(2, DashboardService::sectionsDone(5));
+        $this->assertSame(8, DashboardService::sectionsDone(255));
+    }
+
+    public function testContinueLearningShowsSectionCounts(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->inProgress = [
+            ['title' => 'A', 'sections_done' => 0, 'first_opened_at' => '2026-12-01 10:00:00'],
+            ['title' => 'B', 'sections_done' => 1, 'first_opened_at' => '2026-12-01 10:00:00'],
+            ['title' => 'C', 'sections_done' => 255, 'first_opened_at' => '2026-12-01 10:00:00'],
+        ];
+        $items = $this->build($repo)['continue']['items'];
+        $this->assertSame([0, 1, 8], array_column($items, 'sectionsDone'));
+    }
+
+    public function testPracticeStreakAndWeekUseTheUsersLocalDate(): void
+    {
+        $repo = new FakeDashboardRepository();
+        // 23:30 UTC on 11 Dec is already 12 Dec at 01:30 in Kigali (UTC+2).
+        $repo->practiceDays = ['2026-12-12', '2026-12-11', '2026-12-10', '2026-12-08'];
+        $repo->totals = ['sessions' => 3, 'minutes' => 120];
+        $d = $this->build($repo, self::USER, '2026-12-11 23:30:00');
+
+        $this->assertSame('Saturday 12 December 2026', $d['today']);
+        $this->assertSame('2026-12-06', $repo->args['from']);
+        $this->assertSame('2026-12-12', $repo->args['to']);
+        $this->assertSame('2025-11-07', $repo->args['since']);
+        $this->assertSame('2026-12-12', $repo->args['reviewsToday']);
+        $this->assertSame('2026-11-11 23:30:00', $repo->args['earSince']);
+        $this->assertFalse($d['practice']['empty']);
+        $this->assertNull($d['practice']['emptyMessage']);
+        $this->assertSame(3, $d['practice']['streak']);
+        $this->assertSame(3, $d['practice']['sessions7']);
+        $this->assertSame(120, $d['practice']['minutes7']);
+    }
+
+    public function testUnknownTimezoneFallsBackToKigali(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $d = $this->build($repo, ['id' => 1, 'display_name' => 'A', 'timezone' => 'Mars/Olympus'], '2026-12-11 23:30:00');
+        $this->assertSame('Saturday 12 December 2026', $d['today']);
+    }
+
+    public function testReviewsAndAssessmentsAreFormattedInTheUsersTimezone(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->reviews = [['name' => 'Dm7 voicings', 'next_review_at' => '2026-12-09']];
+        $repo->assessments = [
+            ['title' => 'Chord quiz', 'score' => 90, 'passed' => 1, 'finished_at' => '2026-12-10 23:30:00'],
+            ['title' => 'Tempo check', 'score' => null, 'passed' => 0, 'finished_at' => '2026-12-01 08:00:00'],
+        ];
+        $d = $this->build($repo);
+
+        $this->assertSame('9 Dec 2026', $d['reviews']['items'][0]['due']);
+        $this->assertNull($d['reviews']['emptyMessage']);
+        $this->assertSame('11 Dec 2026', $d['assessments']['items'][0]['date']);
+        $this->assertTrue($d['assessments']['items'][0]['passed']);
+        $this->assertNull($d['assessments']['items'][1]['score']);
+        $this->assertFalse($d['assessments']['items'][1]['passed']);
+    }
+
+    public function testEarTrainingAccuracyLabelsAndOrder(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->ear = [
+            ['exercise_type' => 'sing_check', 'answered' => 4, 'correct' => 4],
+            ['exercise_type' => 'interval', 'answered' => 9, 'correct' => '7'],
+            ['exercise_type' => 'melody_note', 'answered' => 3, 'correct' => null],
+        ];
+        $rows = $this->build($repo)['ear']['rows'];
+
+        $this->assertSame(['Intervals', 'Melody notes', 'Singing checks'], array_column($rows, 'label'));
+        $this->assertSame(78, $rows[0]['percent']);
+        $this->assertSame(0, $rows[1]['percent']);
+        $this->assertSame(100, $rows[2]['percent']);
+    }
+
+    public function testLibrarySummaryUsesWhatTheQueryReturns(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->reference = ['chord_types' => '33', 'scale_types' => '28', 'progressions' => '15', 'tunings' => '5'];
+        $this->assertSame(
+            '33 chord types, 28 scales and modes, 15 progressions, 5 built-in tunings.',
+            $this->build($repo)['library']['summary']
+        );
+
+        $repo->reference = ['chord_types' => 1, 'scale_types' => 1, 'progressions' => 1, 'tunings' => 1];
+        $this->assertSame(
+            '1 chord type, 1 scale or mode, 1 progression, 1 built-in tuning.',
+            $this->build($repo)['library']['summary']
+        );
+    }
+}

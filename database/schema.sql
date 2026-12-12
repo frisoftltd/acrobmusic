@@ -503,4 +503,18 @@ CREATE TABLE tutor_messages (
   CONSTRAINT ck_tm_content CHECK (JSON_VALID(content))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ---------------------------------------------------------------------------
+-- 8. Security (also available as database/migrations/001_login_attempts.sql)
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE login_attempts (
+  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  ip           VARCHAR(45)  NOT NULL,
+  email        VARCHAR(190) NULL,
+  succeeded    TINYINT(1)   NOT NULL,
+  attempted_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_la_ip_time (ip, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
