@@ -47,5 +47,40 @@
     "name": "Map the neck",
     "description": "Know every note, see every chord shape in five places, and connect the neck with triads on the top strings.",
     "order": 10
+  },
+  {
+    "code": "styles-blues-rock",
+    "pillar": "styles",
+    "name": "Blues and rock",
+    "description": "Shuffle feel, boogie riffs and the phrasing of Chicago blues and blues-rock.",
+    "order": 10
+  },
+  {
+    "code": "styles-latin",
+    "pillar": "styles",
+    "name": "Salsa and Latin",
+    "description": "Clave, anticipation and montuno patterns: how guitar fits into Afro-Cuban and Latin grooves.",
+    "order": 20
+  },
+  {
+    "code": "styles-jazz",
+    "pillar": "styles",
+    "name": "Jazz",
+    "description": "Swing feel, four-to-the-bar comping and lines that outline the changes.",
+    "order": 30
+  },
+  {
+    "code": "styles-rnb",
+    "pillar": "styles",
+    "name": "R&B and neo-soul",
+    "description": "Upper-structure triads, hammer-on embellishments and the chord-melody fills of soul guitar.",
+    "order": 40
+  },
+  {
+    "code": "styles-pop-fusion",
+    "pillar": "styles",
+    "name": "Pop and fusion",
+    "description": "Anchored open voicings, sus and add9 colours and rhythm parts that drive a song.",
+    "order": 50
   }
 ]

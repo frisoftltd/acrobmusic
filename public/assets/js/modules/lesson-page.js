@@ -152,6 +152,19 @@ function setupPhrase(fig, m, n) {
   const clickBox = fig.querySelector('.lw-click');
   const loopBox = fig.querySelector('.lw-loop');
   if (m.chords.length === 0) comp.closest('label').hidden = true;
+  if (m.quiz) {
+    // Hide the answers until asked; without this script they simply stay visible.
+    const tab = fig.querySelector('.lw-tab');
+    const reveal = fig.querySelector('.lw-reveal');
+    tab.classList.add('hide-answers');
+    fig.classList.add('quiz-hidden');
+    reveal.hidden = false;
+    reveal.querySelector('.lw-show').addEventListener('click', () => {
+      tab.classList.remove('hide-answers');
+      fig.classList.remove('quiz-hidden');
+      reveal.hidden = true;
+    });
+  }
   controls(fig, `phrase-${location.pathname}-${n}`, (ui) => {
     let timers = [];
     let stopped = false;
@@ -181,9 +194,15 @@ function setupPhrase(fig, m, n) {
       if (clickBox.checked) {
         for (let b = 0; b < Math.ceil(m.totalBeats); b++) timers.push(at(t0 + b * beat, (d) => click(d, b % 4 === 0)));
       }
+      // Swing: an off-beat eighth (the "and") sounds two thirds of the way through its beat.
+      const swung = (b) => {
+        if (!m.swing) return b;
+        const whole = Math.floor(b + 1e-9);
+        return Math.abs(b - whole - 0.5) < 1e-9 ? whole + 2 / 3 : b;
+      };
       m.events.forEach((e, i) => {
         if (e.kind !== 'note') return;
-        const t = t0 + e.start * beat;
+        const t = t0 + swung(e.start) * beat;
         timers.push(at(t, (d) => playEvent(e, d, beat)));
         timers.push(window.setTimeout(() => { clear(); groups.get(i)?.classList.add('on'); }, t * 1000));
       });

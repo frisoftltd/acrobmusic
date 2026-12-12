@@ -549,6 +549,9 @@ body.js .no-js { display: none !important; }
 .tab-pm { fill: var(--muted); font: 700 10px var(--font); }
 .tab-pm-line, .tab-pick { stroke: var(--muted); }
 .tab-hit { fill: transparent; }
+.lw-tab.hide-answers .tab-num, .lw-tab.hide-answers .tab-tok, .lw-tab.hide-answers .tab-note-name,
+.lw-tab.hide-answers .tab-chord, .lw-tab.hide-answers .tab-tech { visibility: hidden; }
+.quiz-hidden .lw-words, .quiz-hidden .lw-caption { display: none; }
 .tab-note.on .tab-hit { fill: var(--accent-soft); }
 .tab-note.on .tab-num { fill: var(--accent); }
 .lw-controls { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; margin-top: .6rem; }

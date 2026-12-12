@@ -42,7 +42,9 @@ Widgets (each alone on its line; checked against the theory engine on import):
   `r:beats` is a rest; `|` is only for reading. Every note that is not marked `*` must be in the scale
   or in the chord sounding at that moment (a released bend's lower note too), and the notes must last
   as long as the chords. `picking=alternate` or `picking=economy` marks a down or up stroke over every
-  picked note (hammer-ons, pull-offs and slides are not picked).
+  picked note (hammer-ons, pull-offs and slides are not picked). `feel=swing` plays eighth notes
+  swung (write them as `:0.5`; the "and" lands two thirds of the way through the beat). `quiz=yes`
+  hides frets, labels, chord names and the words list until the reader presses "Show the answer".
 - `[[backing progression=blues-12-bar key=A tempo=80]]` (a curated progression code).
 
 Inline Markdown: `**bold**`, `*italic*`, `` `code` ``, `[links](/path)`, lists, `> quotes`, tables,

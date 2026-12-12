@@ -133,6 +133,20 @@ final class LessonWidgetsTest extends TestCase
         $this->assertSame([64, 62], [$a['midi'], $a['fromMidi']]);
     }
 
+    public function testSwingFeelAndEarQuiz(): void
+    {
+        $m = self::build('phrase', ['root' => 'A', 'scale' => 'mixolydian', 'chords' => 'A7:2', 'feel' => 'swing',
+            'notes' => '5/0:0.5 5/4:0.5 5/7:1']);
+        $this->assertTrue($m['swing']);
+        $this->assertFalse($m['quiz']);
+        $this->assertStringContainsString('swing feel', $m['detail']);
+
+        $q = self::build('phrase', ['root' => 'A', 'scale' => 'major', 'quiz' => 'yes', 'notes' => '5/0:1 5/4:1 r:2']);
+        $this->assertTrue($q['quiz']);
+        $this->assertSame('Ear quiz', $q['title']);
+        $this->assertSame('C#', $q['events'][1]['note'], 'the answer is still worked out, only hidden on the page');
+    }
+
     /** @return array<string,array{0:array<string,string>,1:string}> */
     public static function badPhrases(): array
     {
@@ -153,6 +167,8 @@ final class LessonWidgetsTest extends TestCase
             'flags on a rest' => [$base + ['notes' => 'r:2~ 3/7:2'], 'a rest takes no'],
             'bad picking' => [$base + ['notes' => '3/7:4', 'picking' => 'sweep'], 'picking= must be one of'],
             'chromatic double stop all inside' => [$base + ['notes' => '3/7+2/5*:4'], 'marked * (chromatic) but all are in'],
+            'bad feel' => [$base + ['notes' => '3/7:4', 'feel' => 'shuffle'], 'feel= must be straight or swing'],
+            'bad quiz' => [$base + ['notes' => '3/7:4', 'quiz' => 'maybe'], 'quiz= must be yes or no'],
             'unknown chord symbol' => [['root' => 'A', 'scale' => 'major', 'chords' => 'Amaj99:4', 'notes' => 'r:4'], 'no chord type is written "maj99"'],
         ];
     }

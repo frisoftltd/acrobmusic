@@ -81,6 +81,9 @@ final class TabSvg
                 $svg .= '<line class="tab-bar" x1="' . $f($x) . '" x2="' . $f($x) . '" y1="' . self::y(1) . '" y2="' . $bottom . '" stroke-width="1.5"/>';
             }
         }
+        if (($m['swing'] ?? false) && $from < 1e-9) {
+            $svg .= '<text class="tab-count" x="' . ($w - 4) . '" y="12" text-anchor="end">swing</text>';
+        }
         // Beat count
         for ($q = $from; $q < $to - 1e-9; $q += 0.5) {
             $isBeat = abs($q - round($q)) < 1e-9;
