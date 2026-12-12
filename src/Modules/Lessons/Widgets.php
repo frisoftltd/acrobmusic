@@ -26,9 +26,12 @@ use InvalidArgumentException;
  *   [[phrase root=A scale=minor_pentatonic chords="A7:4 D7:4" bpm=80 notes="3/7:1 h3/9:0.5 ..."]]
  *   [[backing progression=blues-12-bar key=A tempo=90]]
  *
- * Phrase notes: [h|p|s]string/fret[bTARGET][:beats][~][*] (the ~ and * may also come before :beats), or r:beats for a rest; "|" marks a bar
- * line and is only there for reading. h, p, s = hammer-on, pull-off, slide into the note; bTARGET =
- * bend up to the pitch of fret TARGET; ~ = vibrato; * = a chromatic note outside the scale and chord.
+ * Phrase notes: [h|p|s]string/fret[bTARGET|pbTARGET][r][:beats][~][*][m] (the flags may also come before :beats),
+ * several notes struck together joined by "+" (4/7+3/7), string/x for a muted dead note, or r:beats for a rest;
+ * "|" marks a bar line and is only there for reading. h, p, s = hammer-on, pull-off, slide into the note;
+ * bTARGET = bend up to the pitch of fret TARGET; pbTARGET = pre-bend (bent before it is picked); r = release
+ * the bend back to the fretted pitch; ~ = vibrato; m = palm mute; * = a chromatic note outside the scale and chord.
+ * picking=alternate|economy adds a pick stroke (down or up) to every picked note.
  * Every other note must belong to the scale or to the chord sounding at that moment.
  */
 final class Widgets
@@ -37,9 +40,10 @@ final class Widgets
     private const ATTRS = [
         'fretboard' => ['root', 'chord', 'scale', 'position', 'frets', 'tones', 'labels', 'caption'],
         'chord' => ['root', 'chord', 'voicing', 'fret', 'caption'],
-        'phrase' => ['root', 'scale', 'chords', 'bpm', 'notes', 'caption'],
+        'phrase' => ['root', 'scale', 'chords', 'bpm', 'notes', 'picking', 'caption'],
         'backing' => ['progression', 'key', 'tempo', 'caption'],
     ];
+    private const PICKING = ['alternate', 'economy'];
     private const MAJOR = [0, 2, 4, 5, 7, 9, 11];
     private const ACC = [-2 => 'bb', -1 => 'b', 0 => '', 1 => '#', 2 => '##'];
 
@@ -280,6 +284,10 @@ final class Widgets
         $root = self::root($a);
         $scale = $c->scales[$a['scale'] ?? ''] ?? throw new InvalidArgumentException('Unknown scale "' . ($a['scale'] ?? '') . '"');
         $bpm = self::int($a, 'bpm', 80, 40, 240);
+        $picking = $a['picking'] ?? null;
+        if ($picking !== null && !in_array($picking, self::PICKING, true)) {
+            throw new InvalidArgumentException('picking= must be one of: ' . implode(', ', self::PICKING));
+        }
         $chords = isset($a['chords']) ? self::phraseChords($a['chords'], $c) : [];
         $scaleTones = [];
         foreach (Speller::spell($root, $scale['formula']) as $t) {
@@ -294,36 +302,47 @@ final class Widgets
             if ($tok === '' || $tok === '|') {
                 continue;
             }
-            if (preg_match('/^(?:(r)|([hps])?([1-6])\/(\d{1,2})(?:b(\d{1,2}))?([~*]{0,2}))(?::(\d+(?:\.\d+)?))?([~*]{0,2})$/D', $tok, $m) !== 1) {
+            if (preg_match('/^(?:(r)|([hps])?([0-9x\/+pbr]+))([~*m]{0,3})(?::(\d+(?:\.\d+)?))?([~*m]{0,3})$/D', $tok, $m) !== 1) {
                 throw new InvalidArgumentException("notes: cannot read \"{$tok}\" (write string/fret:beats, e.g. 3/7:0.5, or r:1 for a rest)");
             }
-            $beats = isset($m[7]) && $m[7] !== '' ? (float) $m[7] : 1.0;
-            $flags = ($m[6] ?? '') . ($m[8] ?? '');
+            $beats = isset($m[5]) && $m[5] !== '' ? (float) $m[5] : 1.0;
+            $flags = ($m[4] ?? '') . ($m[6] ?? '');
             if ($beats <= 0 || abs($beats * 4 - round($beats * 4)) > 1e-9 || $beats > 16) {
                 throw new InvalidArgumentException("notes: \"{$tok}\": beats must be a multiple of 0.25");
             }
             if ($m[1] === 'r') {
+                if ($flags !== '') {
+                    throw new InvalidArgumentException("notes: \"{$tok}\": a rest takes no ~, * or m");
+                }
                 $events[] = ['kind' => 'rest', 'beats' => $beats, 'start' => $at];
-            } else {
-                $string = (int) $m[3];
-                $fret = (int) $m[4];
-                $bend = isset($m[5]) && $m[5] !== '' ? (int) $m[5] : null;
-                if ($fret > 22) {
-                    throw new InvalidArgumentException("notes: \"{$tok}\": fret {$fret} is past fret 22");
-                }
-                if ($bend !== null && ($bend <= $fret || $bend > $fret + 3)) {
-                    throw new InvalidArgumentException("notes: \"{$tok}\": a bend goes up 1 to 3 frets");
-                }
-                if (($m[2] ?? '') !== '' && $events === []) {
-                    throw new InvalidArgumentException("notes: \"{$tok}\": a hammer-on, pull-off or slide needs a note before it");
-                }
-                $events[] = [
-                    'kind' => 'note', 'beats' => $beats, 'start' => $at, 'string' => $string, 'fret' => $fret, 'bend' => $bend,
-                    'tech' => ($m[2] ?? '') !== '' ? $m[2] : null, 'vibrato' => str_contains($flags, '~'), 'chromatic' => str_contains($flags, '*'),
-                    'midi' => FretPositions::midi($c->tuning, $string, $bend ?? $fret),
-                    'fromMidi' => FretPositions::midi($c->tuning, $string, $fret),
-                ];
+                $at += $beats;
+                continue;
             }
+            $tech = ($m[2] ?? '') !== '' ? $m[2] : null;
+            $members = [];
+            foreach (explode('+', $m[3]) as $part) {
+                $members[] = self::phraseNote($part, $tok, $c);
+            }
+            $strings = array_column($members, 'string');
+            if (count(array_unique($strings)) !== count($strings)) {
+                throw new InvalidArgumentException("notes: \"{$tok}\": two notes on the same string");
+            }
+            if (count($members) > 1 && $tech !== null) {
+                throw new InvalidArgumentException("notes: \"{$tok}\": hammer-ons, pull-offs and slides are for single notes");
+            }
+            if ($tech !== null && $members[0]['dead']) {
+                throw new InvalidArgumentException("notes: \"{$tok}\": a muted (x) note cannot be a hammer-on, pull-off or slide");
+            }
+            if ($tech !== null && $events === []) {
+                throw new InvalidArgumentException("notes: \"{$tok}\": a hammer-on, pull-off or slide needs a note before it");
+            }
+            usort($members, static fn (array $x, array $y): int => $x['string'] <=> $y['string']);
+            $lead = $members[0];
+            $events[] = $lead + [
+                'kind' => 'note', 'beats' => $beats, 'start' => $at, 'tech' => $tech,
+                'vibrato' => str_contains($flags, '~'), 'chromatic' => str_contains($flags, '*'), 'palmMute' => str_contains($flags, 'm'),
+                'pick' => null, 'notes' => $members,
+            ];
             $at += $beats;
         }
         if (array_filter($events, static fn (array $e): bool => $e['kind'] === 'note') === []) {
@@ -340,21 +359,67 @@ final class Widgets
         $prev = null;
         foreach ($events as $e) {
             if ($e['kind'] === 'note' && $e['tech'] !== null) {
-                if ($prev === null || $prev['string'] !== $e['string']) {
-                    throw new InvalidArgumentException("notes: a {$e['tech']} must stay on the string of the note before it ({$e['string']}/{$e['fret']})");
+                if ($prev === null || count($prev['notes']) > 1 || $prev['dead'] || $prev['string'] !== $e['string']) {
+                    throw new InvalidArgumentException("notes: a {$e['tech']} must stay on the string of the single note before it ({$e['string']}/{$e['fret']})");
                 }
-                if ($e['tech'] === 'h' && $e['fret'] <= $prev['fret'] || $e['tech'] === 'p' && $e['fret'] >= $prev['fret']) {
+                $from = $prev['release'] || $prev['bend'] === null ? $prev['fret'] : $prev['bend'];
+                if ($e['tech'] === 'h' && $e['fret'] <= $from || $e['tech'] === 'p' && $e['fret'] >= $from) {
                     throw new InvalidArgumentException("notes: hammer-ons go up the string and pull-offs come down ({$e['string']}/{$e['fret']})");
+                }
+                if ($e['tech'] === 's' && $e['fret'] === $from) {
+                    throw new InvalidArgumentException("notes: a slide must change fret ({$e['string']}/{$e['fret']})");
                 }
             }
             if ($e['kind'] === 'note') {
                 $prev = $e;
             }
         }
+        // Pick strokes: every note that is picked (not a hammer-on, pull-off or slide) gets one.
+        if ($picking !== null) {
+            $last = null;
+            foreach ($events as &$e) {
+                if ($e['kind'] !== 'note' || $e['tech'] !== null) {
+                    continue;
+                }
+                if ($last === null) {
+                    $e['pick'] = 'down';
+                } elseif ($picking === 'economy' && $e['string'] !== $last['string']) {
+                    // Economy: on a string change the pick keeps moving toward the next string
+                    // (down toward string 1, up toward string 6); on the same string it alternates.
+                    $e['pick'] = $e['string'] < $last['string'] ? 'down' : 'up';
+                } else {
+                    $e['pick'] = $last['pick'] === 'down' ? 'up' : 'down';
+                }
+                $last = $e;
+            }
+            unset($e);
+        }
 
         // 2. Spell and label every note against its chord and the scale.
-        $notes = array_keys(array_filter($events, static fn (array $e): bool => $e['kind'] === 'note'));
-        foreach ($notes as $k => $i) {
+        $noteIdx = array_keys(array_filter($events, static fn (array $e): bool => $e['kind'] === 'note'));
+        $pitched = array_values(array_filter($noteIdx, static fn (int $i): bool => !$events[$i]['dead']));
+        // A first pass names every scale or chord tone, so a chromatic note can be spelled from the note it leads to.
+        foreach ($pitched as $i) {
+            $pc = Pitch::mod12((int) $events[$i]['midi']);
+            $ch = null;
+            foreach ($chords as $cand) {
+                if ($events[$i]['start'] >= $cand['start'] - 1e-9) {
+                    $ch = $cand;
+                }
+            }
+            $known = $scaleTones[$pc]['note'] ?? null;
+            if ($ch !== null) {
+                foreach (Speller::spell($ch['root'], $ch['type']['formula']) as $t) {
+                    if ($t['pc'] === $pc) {
+                        $known = $t['note'];
+                    }
+                }
+            }
+            if ($known !== null) {
+                $events[$i]['note'] = $known;
+            }
+        }
+        foreach ($noteIdx as $i) {
             $e = &$events[$i];
             $chord = null;
             foreach ($chords as $ci => $ch) {
@@ -362,59 +427,77 @@ final class Widgets
                     $chord = $ch + ['index' => $ci];
                 }
             }
-            $pc = Pitch::mod12($e['midi']);
-            $chordTone = null;
+            $chordName = $chord !== null ? self::symbol($chord['root'], $chord['type']['symbol']) : null;
+            $chordTones = [];
             if ($chord !== null) {
                 foreach (Speller::spell($chord['root'], $chord['type']['formula']) as $t) {
-                    if ($t['pc'] === $pc) {
-                        $chordTone = $t;
-                        break;
+                    $chordTones[$t['pc']] = $t;
+                }
+            }
+            $pos = array_search($i, $pitched, true);
+            $next = $pos !== false && isset($pitched[$pos + 1]) ? $events[$pitched[$pos + 1]] : null;
+            $before = $pos !== false && $pos > 0 ? $events[$pitched[$pos - 1]] : null;
+            $outside = 0;
+            foreach ($e['notes'] as $k => $n) {
+                if ($n['dead']) {
+                    continue;
+                }
+                $where = "{$n['string']}/{$n['fret']}" . ($n['bend'] !== null ? ($n['prebend'] ? 'pb' : 'b') . $n['bend'] : '');
+                $pcs = [Pitch::mod12($n['midi'])];
+                if ($n['bend'] !== null && ($n['release'] || !$n['prebend'])) {
+                    // The fretted pitch sounds too: before a bend, or after the release.
+                    if ($n['release']) {
+                        $pcs[] = Pitch::mod12($n['fromMidi']);
                     }
                 }
-            }
-            $scaleTone = $scaleTones[$pc] ?? null;
-            $where = "{$e['string']}/{$e['fret']}" . ($e['bend'] !== null ? "b{$e['bend']}" : '');
-            $chordName = $chord !== null ? self::symbol($chord['root'], $chord['type']['symbol']) : null;
-            if ($e['chromatic'] && ($chordTone !== null || $scaleTone !== null)) {
-                throw new InvalidArgumentException("notes: {$where} is marked * (chromatic) but it is in {$scaleLabel}" . ($chordName !== null ? " or {$chordName}" : ''));
-            }
-            if (!$e['chromatic'] && $chordTone === null && $scaleTone === null) {
-                throw new InvalidArgumentException("notes: {$where} (" . Pitch::pcName($pc, false) . ") is not in {$scaleLabel}"
-                    . ($chordName !== null ? " or {$chordName}" : '') . '; mark it with * if it is a chromatic note');
-            }
-            if ($chordTone !== null) {
-                $note = $chordTone['note'];
-            } elseif ($scaleTone !== null) {
-                $note = $scaleTone['note'];
-            } else {
-                $next = null;
-                foreach (array_slice($notes, $k + 1) as $j) {
-                    $next = $events[$j];
-                    break;
+                foreach ($pcs as $j => $pc) {
+                    $in = isset($chordTones[$pc]) || isset($scaleTones[$pc]);
+                    if (!$in) {
+                        $outside++;
+                    }
+                    if (!$e['chromatic'] && !$in) {
+                        throw new InvalidArgumentException("notes: {$where}" . ($j > 0 ? ' (released)' : '') . ' (' . Pitch::pcName($pc, false) . ") is not in {$scaleLabel}"
+                            . ($chordName !== null ? " or {$chordName}" : '') . '; mark it with * if it is a chromatic note');
+                    }
+                    if ($e['chromatic'] && count($e['notes']) === 1 && $j === 0 && $in) {
+                        throw new InvalidArgumentException("notes: {$where} is marked * (chromatic) but it is in {$scaleLabel}" . ($chordName !== null ? " or {$chordName}" : ''));
+                    }
                 }
-                $note = self::approachSpelling($pc, $next, $k > 0 ? $events[$notes[$k - 1]] : null);
-            }
-            $e['note'] = $note;
-            $ref = $chord !== null ? $chord['root'] : $root;
-            if ($chordTone !== null) {
-                $token = $chordTone['token'];
-                $role = $chordTone['role'];
-                $kind = 'chord';
-            } else {
-                $token = self::intervalToken($ref, $note);
-                if ($chord !== null) {
-                    $token = self::asTension($token);
+                $pc = $pcs[0];
+                $chordTone = $chordTones[$pc] ?? null;
+                $scaleTone = $scaleTones[$pc] ?? null;
+                if ($chordTone !== null) {
+                    $note = $chordTone['note'];
+                } elseif ($scaleTone !== null) {
+                    $note = $scaleTone['note'];
+                } else {
+                    $note = self::approachSpelling($pc, $next, $before);
+                }
+                $ref = $chord !== null ? $chord['root'] : $root;
+                if ($chordTone !== null) {
+                    [$token, $role, $kind] = [$chordTone['token'], $chordTone['role'], 'chord'];
+                } elseif ($chord !== null) {
+                    $token = self::asTension(self::intervalToken($ref, $note));
                     $role = $scaleTone !== null ? 'colour' : 'chromatic';
                     $kind = $scaleTone !== null ? 'scale' : 'chromatic';
                 } else {
                     $kind = $scaleTone !== null ? 'scale' : 'chromatic';
                     $role = $scaleTone !== null ? $scaleTone['role'] : 'chromatic';
-                    $token = $scaleTone !== null ? $scaleTone['token'] : $token;
+                    $token = $scaleTone !== null ? $scaleTone['token'] : self::intervalToken($ref, $note);
+                }
+                $e['notes'][$k] += ['note' => $note, 'token' => $token, 'role' => $role, 'fn' => $kind];
+                if ($n['release']) {
+                    $rpc = Pitch::mod12($n['fromMidi']);
+                    $e['notes'][$k]['releaseNote'] = ($chordTones[$rpc] ?? $scaleTones[$rpc] ?? null)['note'] ?? Pitch::pcName($rpc, true);
                 }
             }
-            $e['token'] = $token;
-            $e['role'] = $role;
-            $e['fn'] = $kind;
+            if ($e['chromatic'] && count($e['notes']) > 1 && $outside === 0) {
+                throw new InvalidArgumentException("notes: the notes at beat {$e['start']} are marked * (chromatic) but all are in {$scaleLabel}" . ($chordName !== null ? " or {$chordName}" : ''));
+            }
+            // The lead (top) note's labels on the event itself, for simple readers.
+            foreach (['note', 'token', 'role', 'fn'] as $key) {
+                $e[$key] = $e['notes'][0][$key] ?? null;
+            }
             $e['chord'] = $chord['index'] ?? null;
             unset($e);
         }
@@ -425,15 +508,47 @@ final class Widgets
             'start' => $ch['start'],
             'tones' => self::comp($ch['root'], $ch['type']['formula']),
         ], $chords);
-        $noteCount = count($notes);
+        $noteCount = count($noteIdx);
+        $pickText = $picking !== null ? ', ' . $picking . ' picking' : '';
         return [
             'type' => 'phrase',
             'title' => $chords !== [] ? implode(' · ', array_unique(array_column($chordModels, 'symbol'))) : $scaleLabel,
-            'detail' => $scaleLabel . ', ' . $noteCount . ' notes, ' . self::beatsText($total),
+            'detail' => $scaleLabel . ', ' . $noteCount . ' notes, ' . self::beatsText($total) . $pickText,
             'bpm' => $bpm,
+            'picking' => $picking,
             'totalBeats' => $total,
             'events' => array_values($events),
             'chords' => $chordModels,
+        ];
+    }
+
+    /**
+     * One note of a phrase token: "3/7", "3/7b9", "3/7pb9", "3/7b9r", "3/7pb9r" or "4/x" (a muted, dead note).
+     *
+     * @return array<string,mixed>
+     */
+    private static function phraseNote(string $part, string $tok, Catalog $c): array
+    {
+        if (preg_match('/^([1-6])\/(?:(x)|(\d{1,2})(?:(p?b)(\d{1,2})(r?))?)$/D', $part, $m) !== 1) {
+            throw new InvalidArgumentException("notes: cannot read \"{$part}\" in \"{$tok}\" (write string/fret, e.g. 3/7, 3/7b9, 3/7pb9r or 4/x)");
+        }
+        $string = (int) $m[1];
+        if (($m[2] ?? '') === 'x') {
+            return ['string' => $string, 'fret' => null, 'bend' => null, 'prebend' => false, 'release' => false, 'dead' => true, 'midi' => null, 'fromMidi' => null];
+        }
+        $fret = (int) $m[3];
+        $bend = isset($m[5]) && $m[5] !== '' ? (int) $m[5] : null;
+        if ($fret > 22) {
+            throw new InvalidArgumentException("notes: \"{$tok}\": fret {$fret} is past fret 22");
+        }
+        if ($bend !== null && ($bend <= $fret || $bend > $fret + 3)) {
+            throw new InvalidArgumentException("notes: \"{$tok}\": a bend goes up 1 to 3 frets");
+        }
+        return [
+            'string' => $string, 'fret' => $fret, 'bend' => $bend,
+            'prebend' => ($m[4] ?? '') === 'pb', 'release' => ($m[6] ?? '') === 'r', 'dead' => false,
+            'midi' => FretPositions::midi($c->tuning, $string, $bend ?? $fret),
+            'fromMidi' => FretPositions::midi($c->tuning, $string, $fret),
         ];
     }
 

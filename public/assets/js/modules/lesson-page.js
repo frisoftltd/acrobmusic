@@ -127,35 +127,76 @@ function at(sec, fn) {
 
 // ---------- phrase ----------
 
+/** Plays one phrase event (a note, or notes struck together) `d` seconds from now. */
+function playEvent(e, d, beat) {
+  const dur = e.beats * beat;
+  // Three or more notes together are a chord: strum them quickly from the lowest string up.
+  const strum = e.notes.length >= 3 ? 0.014 : 0;
+  e.notes.forEach((n, k) => {
+    const at = d + strum * (e.notes.length - 1 - k);
+    if (n.dead) {
+      pluck(midiOf(n.string, 0) + 5, at, { dead: true });
+      return;
+    }
+    const opts = { dur, muted: e.palmMute, vibrato: e.vibrato && !e.palmMute };
+    if (n.bend !== null && !n.prebend) opts.bendFrom = n.fromMidi;
+    if (n.release) { opts.releaseTo = n.fromMidi; opts.releaseAt = dur * 0.55; }
+    if (e.notes.length > 1) opts.gain = e.notes.length >= 3 ? 0.15 : 0.22;
+    pluck(n.midi, at, opts);
+  });
+}
+
 function setupPhrase(fig, m, n) {
   const groups = new Map([...fig.querySelectorAll('.tab-note')].map((g) => [Number(g.dataset.i), g]));
   const comp = fig.querySelector('.lw-comp');
+  const clickBox = fig.querySelector('.lw-click');
+  const loopBox = fig.querySelector('.lw-loop');
   if (m.chords.length === 0) comp.closest('label').hidden = true;
   controls(fig, `phrase-${location.pathname}-${n}`, (ui) => {
-    const beat = 60 / ui.bpm();
-    const timers = [];
-    const countIn = 4 * beat;
+    let timers = [];
+    let stopped = false;
+    const clear = () => groups.forEach((g) => g.classList.remove('on'));
     const finish = () => {
+      stopped = true;
       timers.forEach((t) => window.clearTimeout(t));
-      groups.forEach((g) => g.classList.remove('on'));
+      timers = [];
+      clear();
       ui.playing(false);
       ui.status.textContent = '';
       stopCurrent = null;
     };
-    for (let b = 0; b < 4; b++) timers.push(at(b * beat, (d) => click(d, b === 0)));
-    if (comp.checked) m.chords.forEach((c) => timers.push(at(countIn + c.start * beat, (d) => strumComp(c.tones, d))));
-    m.events.forEach((e, i) => {
-      if (e.kind !== 'note') return;
-      const t = countIn + e.start * beat;
-      timers.push(at(t, (d) => pluck(e.midi, d, e.bend !== null ? { bendFrom: e.fromMidi } : {})));
-      timers.push(window.setTimeout(() => {
-        groups.forEach((g) => g.classList.remove('on'));
-        groups.get(i)?.classList.add('on');
-      }, t * 1000));
-    });
-    ui.status.textContent = 'Count-in: 4 clicks.';
-    timers.push(window.setTimeout(() => { ui.status.textContent = 'Playing.'; }, countIn * 1000));
-    timers.push(window.setTimeout(finish, (countIn + m.totalBeats * beat) * 1000 + 400));
+    // One time through the phrase, `offset` seconds from now; with Loop ticked the next pass is
+    // scheduled shortly before this one ends.
+    const pass = (offset, countIn) => {
+      if (stopped) return;
+      const beat = 60 / ui.bpm();
+      let t0 = offset;
+      if (countIn) {
+        for (let b = 0; b < 4; b++) timers.push(at(t0 + b * beat, (d) => click(d, b === 0)));
+        ui.status.textContent = 'Count-in: 4 clicks.';
+        t0 += 4 * beat;
+        timers.push(window.setTimeout(() => { if (!stopped) ui.status.textContent = 'Playing.'; }, t0 * 1000));
+      }
+      if (comp.checked) m.chords.forEach((c) => timers.push(at(t0 + c.start * beat, (d) => strumComp(c.tones, d))));
+      if (clickBox.checked) {
+        for (let b = 0; b < Math.ceil(m.totalBeats); b++) timers.push(at(t0 + b * beat, (d) => click(d, b % 4 === 0)));
+      }
+      m.events.forEach((e, i) => {
+        if (e.kind !== 'note') return;
+        const t = t0 + e.start * beat;
+        timers.push(at(t, (d) => playEvent(e, d, beat)));
+        timers.push(window.setTimeout(() => { clear(); groups.get(i)?.classList.add('on'); }, t * 1000));
+      });
+      const end = t0 + m.totalBeats * beat;
+      if (loopBox.checked) {
+        const ahead = 0.5;
+        timers.push(window.setTimeout(() => (loopBox.checked ? pass(ahead, false) : finish()), Math.max(0, end - ahead) * 1000));
+      } else {
+        timers.push(window.setTimeout(finish, end * 1000 + 400));
+      }
+    };
+    stopped = false;
+    pass(0, true);
     ui.playing(true);
     stopCurrent = finish;
   });

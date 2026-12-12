@@ -88,6 +88,51 @@ final class LessonWidgetsTest extends TestCase
         $this->assertTrue($notes[3]['vibrato']);
     }
 
+    public function testDoubleStopsAreLabelledNoteByNote(): void
+    {
+        // Sixths on strings 3 and 1 over A7: C# (3) under A (1); then the A octave on strings 4 and 2.
+        $m = self::build('phrase', ['root' => 'A', 'scale' => 'mixolydian', 'chords' => 'A7:4',
+            'notes' => '3/6+1/5:2 4/7+2/10:2']);
+        $got = array_map(static fn (array $e): array => array_map(static fn (array $n): string => "{$n['string']}/{$n['fret']}={$n['note']}({$n['token']})", $e['notes']), $m['events']);
+        $this->assertSame([['1/5=A(1)', '3/6=C#(3)'], ['2/10=A(1)', '4/7=A(1)']], $got);
+        $this->assertSame([69, 61], array_column($m['events'][0]['notes'], 'midi'));
+        $this->assertSame(57, $m['events'][1]['notes'][1]['midi']);
+    }
+
+    public function testDeadNotesPalmMutesAndAlternatePicking(): void
+    {
+        $m = self::build('phrase', ['root' => 'A', 'scale' => 'minor_pentatonic', 'picking' => 'alternate',
+            'notes' => '6/5m:0.5 6/x:0.5 6/8:0.5 h6/9*:0.5 5/5:2']);
+        $e = $m['events'];
+        $this->assertTrue($e[0]['palmMute']);
+        $this->assertTrue($e[1]['dead']);
+        $this->assertNull($e[1]['midi']);
+        // The hammer-on is not picked, so the stroke after it continues the alternation.
+        $this->assertSame(['down', 'up', 'down', null, 'up'], array_column($e, 'pick'));
+        $this->assertSame('C#', $e[3]['note'], 'the chromatic fret 9 leads up to D, so it is C#');
+    }
+
+    public function testEconomyPickingKeepsDirectionAcrossStrings(): void
+    {
+        $m = self::build('phrase', ['root' => 'A', 'scale' => 'dorian', 'picking' => 'economy',
+            'notes' => '6/5:0.25 6/7:0.25 6/8:0.25 5/5:0.25 5/7:0.25 5/9:0.25 4/5:0.25 4/7:0.25 | 4/7:0.25 4/5:0.25 5/9:0.25 5/7:0.25 5/5:0.25 6/8:0.25 6/7:0.25 6/5:0.25']);
+        $picks = implode('', array_map(static fn (array $e): string => $e['pick'][0], $m['events']));
+        // Up: D U D, then D U D on string 5 (the sweep), then D U on string 4.
+        // Down: D U on string 4, U D U on string 5, U D U on string 6.
+        $this->assertSame('dud' . 'dud' . 'du' . 'du' . 'udu' . 'udu', $picks);
+    }
+
+    public function testPreBendAndRelease(): void
+    {
+        $m = self::build('phrase', ['root' => 'A', 'scale' => 'minor_pentatonic', 'chords' => 'A7:4',
+            'notes' => '3/7pb9r:2 2/8b10r:2']);
+        [$a, $b] = $m['events'];
+        $this->assertTrue($a['prebend'] && $a['release'] && $b['release'] && !$b['prebend']);
+        $this->assertSame(['E', 'D'], [$a['notes'][0]['note'], $a['notes'][0]['releaseNote']]);
+        $this->assertSame(['A', 'G'], [$b['notes'][0]['note'], $b['notes'][0]['releaseNote']]);
+        $this->assertSame([64, 62], [$a['midi'], $a['fromMidi']]);
+    }
+
     /** @return array<string,array{0:array<string,string>,1:string}> */
     public static function badPhrases(): array
     {
@@ -101,6 +146,13 @@ final class LessonWidgetsTest extends TestCase
             'legato across strings' => [$base + ['notes' => '3/7:2 h2/8:2'], 'must stay on the string'],
             'bad bend' => [$base + ['notes' => '3/7b12:4'], 'a bend goes up 1 to 3 frets'],
             'odd beat' => [$base + ['notes' => '3/7:0.3 3/7:3.7'], 'multiple of 0.25'],
+            'two notes on one string' => [$base + ['notes' => '3/7+3/9:4'], 'two notes on the same string'],
+            'legato double stop' => [$base + ['notes' => '3/5:2 h3/7+2/8:2'], 'for single notes'],
+            'legato from a dead note' => [$base + ['notes' => '3/x:2 h3/7:2'], 'single note before it'],
+            'release outside the scale' => [$base + ['notes' => '3/8pb9r:4'], '(released)'],
+            'flags on a rest' => [$base + ['notes' => 'r:2~ 3/7:2'], 'a rest takes no'],
+            'bad picking' => [$base + ['notes' => '3/7:4', 'picking' => 'sweep'], 'picking= must be one of'],
+            'chromatic double stop all inside' => [$base + ['notes' => '3/7+2/5*:4'], 'marked * (chromatic) but all are in'],
             'unknown chord symbol' => [['root' => 'A', 'scale' => 'major', 'chords' => 'Amaj99:4', 'notes' => 'r:4'], 'no chord type is written "maj99"'],
         ];
     }
