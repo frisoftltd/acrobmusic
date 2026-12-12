@@ -166,6 +166,23 @@ final class DashboardServiceTest extends TestCase
         $this->assertSame(120, $d['practice']['minutes7']);
     }
 
+    public function testWithAPlanTheStreakCountsPlannedDaysOnly(): void
+    {
+        $repo = new FakeDashboardRepository();
+        // Plan: Monday, Wednesday, Friday. Practised Mon 7, Wed 9, Fri 11; Saturday 12 is a rest day.
+        $repo->plan = ['days_mask' => 0b0010101, 'created_at' => '2026-12-01 08:00:00'];
+        $repo->practiceDays = ['2026-12-11', '2026-12-09', '2026-12-07'];
+        $repo->totals = ['sessions' => 9, 'minutes' => 270];
+        $d = $this->build($repo, self::USER, '2026-12-12 10:00:00');
+        $this->assertSame(3, $d['practice']['streak'], 'rest days do not break it');
+        $this->assertTrue($d['practice']['streakByPlan']);
+
+        $repo->practiceDays = [];
+        $repo->totals = ['sessions' => 0, 'minutes' => 0];
+        $d = $this->build($repo, self::USER, '2026-12-12 10:00:00');
+        $this->assertSame("No practice logged yet. Today's plan is on the Practice page.", $d['practice']['emptyMessage']);
+    }
+
     public function testUnknownTimezoneFallsBackToKigali(): void
     {
         $repo = new FakeDashboardRepository();
