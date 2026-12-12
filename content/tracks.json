@@ -82,5 +82,12 @@
     "name": "Pop and fusion",
     "description": "Anchored open voicings, sus and add9 colours and rhythm parts that drive a song.",
     "order": 50
+  },
+  {
+    "code": "ear-foundations",
+    "pillar": "ear",
+    "name": "Ear training: foundations",
+    "description": "Hear intervals and chord qualities, sing them, and find them on the neck.",
+    "order": 10
   }
 ]
