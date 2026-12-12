@@ -34,10 +34,15 @@ Widgets (each alone on its line; checked against the theory engine on import):
   or `chord=7` instead of `scale=`, and `frets=4-8` instead of `position=`.
 - `[[chord root=A chord=m7 voicing=caged-e]]` (a stored voicing code; `fret=` picks another root fret).
 - `[[phrase root=A scale=minor_pentatonic chords="Am7:4 D9:4" bpm=80 notes="3/5:1 3/7:1 | ..."]]`.
-  A note is `string/fret:beats` with optional `h`, `p` or `s` in front (hammer-on, pull-off,
-  slide), `bN` after the fret (bend up to the pitch of fret N), `~` (vibrato) and `*` (a chromatic
-  note). `r:beats` is a rest; `|` is only for reading. Every note that is not marked `*` must be in
-  the scale or in the chord sounding at that moment, and the notes must last as long as the chords.
+  A note is `string/fret:beats`. In front: `h`, `p` or `s` (hammer-on, pull-off, slide from the note
+  before, on the same string). After the fret: `bN` (bend up to the pitch of fret N), `pbN` (pre-bend:
+  bent before it is picked), and `r` after either (release back to the fretted pitch). Flags, before or
+  after `:beats`: `~` vibrato, `m` palm mute, `*` chromatic. `string/x` is a dead (muted) note.
+  Notes struck together are joined with `+`: `3/6+1/5:1` (a sixth), `4/7+2/10:1` (an octave).
+  `r:beats` is a rest; `|` is only for reading. Every note that is not marked `*` must be in the scale
+  or in the chord sounding at that moment (a released bend's lower note too), and the notes must last
+  as long as the chords. `picking=alternate` or `picking=economy` marks a down or up stroke over every
+  picked note (hammer-ons, pull-offs and slides are not picked).
 - `[[backing progression=blues-12-bar key=A tempo=80]]` (a curated progression code).
 
 Inline Markdown: `**bold**`, `*italic*`, `` `code` ``, `[links](/path)`, lists, `> quotes`, tables,

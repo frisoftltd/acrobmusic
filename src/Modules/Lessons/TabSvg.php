@@ -20,11 +20,18 @@ final class TabSvg
     private const PAD = 16;
     private const TOP = 52;
     private const GAP = 14;
+    private const MARK_ROW = 14;
+
+    /** Where string 1 sits in the current drawing: lower when palm-mute or pick-stroke rows are shown. */
+    private static int $top = self::TOP;
 
     /** @param array<string,mixed> $m phrase model from Widgets::build */
     public static function render(array $m, string $label): string
     {
         $total = (float) $m['totalBeats'];
+        $hasPm = array_filter($m['events'], static fn (array $e): bool => ($e['palmMute'] ?? false)) !== [];
+        $hasPick = ($m['picking'] ?? null) !== null;
+        self::$top = self::TOP + self::MARK_ROW * ((int) $hasPm + (int) $hasPick);
         $out = '';
         $systems = max(1, (int) ceil($total / self::SYSTEM_BEATS - 1e-9));
         for ($s = 0; $s < $systems; $s++) {
@@ -42,7 +49,7 @@ final class TabSvg
 
     private static function y(int $string): int
     {
-        return self::TOP + ($string - 1) * self::GAP;
+        return self::$top + ($string - 1) * self::GAP;
     }
 
     /** @param array<string,mixed> $m */
@@ -51,7 +58,16 @@ final class TabSvg
         $to = $from + $span;
         $w = (int) ceil(self::LEFT + self::PAD + ceil($span) * self::BEAT + 4);
         $bottom = self::y(6);
-        $h = $bottom + 44;
+        $stack = 1;
+        foreach ($m['events'] as $e) {
+            if ($e['kind'] === 'note') {
+                $stack = max($stack, count(array_filter($e['notes'], static fn (array $n): bool => !$n['dead'])));
+            }
+        }
+        $h = $bottom + 44 + 26 * ($stack - 1);
+        $hasPm = self::$top > self::TOP && array_filter($m['events'], static fn (array $e): bool => ($e['palmMute'] ?? false)) !== [];
+        $pmY = 40;
+        $pickY = $hasPm ? 40 + self::MARK_ROW : 40;
         $f = static fn (float $v): string => rtrim(rtrim(number_format($v, 1, '.', ''), '0'), '.');
         $svg = '<svg class="tab-svg" viewBox="0 0 ' . $w . ' ' . $h . '" width="' . $w . '" height="' . $h . '" role="img" aria-label="' . e($label) . '">';
         $svg .= '<text class="tab-clef" x="4" y="' . (self::y(2) + 4) . '">T</text><text class="tab-clef" x="4" y="' . (self::y(3) + 9) . '">A</text><text class="tab-clef" x="4" y="' . (self::y(5) + 2) . '">B</text>';
@@ -91,29 +107,92 @@ final class TabSvg
             }
             $x = self::x((float) $e['start'], $from);
             $y = self::y((int) $e['string']);
-            $num = (string) $e['fret'] . ($e['bend'] !== null ? 'b' . $e['bend'] : '');
             $svg .= '<g class="tab-note" data-i="' . $i . '">';
-            $svg .= '<rect class="tab-hit" x="' . $f($x - 12) . '" y="' . (self::y(1) - 8) . '" width="24" height="' . ($bottom - self::y(1) + 40) . '" rx="4"/>';
+            $svg .= '<rect class="tab-hit" x="' . $f($x - 12) . '" y="' . (self::y(1) - 8) . '" width="24" height="' . ($h - self::y(1) + 4) . '" rx="4"/>';
             if ($e['tech'] !== null && $prev !== null && $prev['start'] >= $from - 1e-9) {
                 $px = self::x((float) $prev['start'], $from);
                 $mid = ($px + $x) / 2;
+                $pf = $prev['release'] || $prev['bend'] === null ? $prev['fret'] : $prev['bend'];
                 if ($e['tech'] === 's') {
-                    $svg .= '<line class="tab-slide" x1="' . $f($px + 7) . '" y1="' . ($y + ($e['fret'] > $prev['fret'] ? 3 : -3)) . '" x2="' . $f($x - 7) . '" y2="' . ($y + ($e['fret'] > $prev['fret'] ? -3 : 3)) . '" stroke-width="1.2"/>';
+                    $up = $e['fret'] > $pf;
+                    $svg .= '<line class="tab-slide" x1="' . $f($px + 7) . '" y1="' . ($y + ($up ? 3 : -3)) . '" x2="' . $f($x - 7) . '" y2="' . ($y + ($up ? -3 : 3)) . '" stroke-width="1.2"/>';
                 } else {
                     $svg .= '<path class="tab-slur" d="M' . $f($px + 2) . ' ' . ($y - 7) . ' Q' . $f($mid) . ' ' . ($y - 12) . ' ' . $f($x - 2) . ' ' . ($y - 7) . '" stroke-width="1.2" fill="none"/>';
                 }
                 $svg .= '<text class="tab-tech" x="' . $f($mid) . '" y="' . ($y - 15) . '" text-anchor="middle">' . e($e['tech']) . '</text>';
             }
-            $svg .= '<text class="tab-num" x="' . $f($x) . '" y="' . ($y + 4) . '" text-anchor="middle">' . e($num) . '</text>';
-            if ($e['vibrato']) {
-                $svg .= '<text class="tab-tech" x="' . $f($x + 4 + 4 * strlen($num)) . '" y="' . ($y + 4) . '">~</text>';
+            $row = 0;
+            foreach ($e['notes'] as $n) {
+                $ny = self::y((int) $n['string']);
+                $num = self::fretText($n);
+                $svg .= '<text class="tab-num' . ($n['dead'] ? ' dead' : '') . ($e['palmMute'] ? ' pm' : '') . '" x="' . $f($x) . '" y="' . ($ny + 4) . '" text-anchor="middle">' . e($num) . '</text>';
+                if ($n['dead']) {
+                    continue;
+                }
+                $svg .= '<text class="tab-tok role-' . e($n['role']) . '" x="' . $f($x) . '" y="' . ($bottom + 20 + 26 * $row) . '" text-anchor="middle">' . e(Pitch::display((string) $n['token'])) . '</text>';
+                $svg .= '<text class="tab-note-name" x="' . $f($x) . '" y="' . ($bottom + 35 + 26 * $row) . '" text-anchor="middle">' . e(Pitch::display((string) $n['note'])) . '</text>';
+                $row++;
             }
-            $svg .= '<text class="tab-tok role-' . e($e['role']) . '" x="' . $f($x) . '" y="' . ($bottom + 20) . '" text-anchor="middle">' . e(Pitch::display((string) $e['token'])) . '</text>';
-            $svg .= '<text class="tab-note-name" x="' . $f($x) . '" y="' . ($bottom + 35) . '" text-anchor="middle">' . e(Pitch::display((string) $e['note'])) . '</text>';
+            if ($e['vibrato']) {
+                $top = $e['notes'][0];
+                $svg .= '<text class="tab-tech" x="' . $f($x + 4 + 3.6 * strlen(self::fretText($top))) . '" y="' . (self::y((int) $top['string']) + 4) . '">~</text>';
+            }
+            if (($e['pick'] ?? null) !== null) {
+                $svg .= $e['pick'] === 'down'
+                    ? '<path class="tab-pick" d="M' . $f($x - 4) . ' ' . $pickY . ' V' . ($pickY - 7) . ' H' . $f($x + 4) . ' V' . $pickY . '" stroke-width="1.4" fill="none"/>'
+                    : '<path class="tab-pick" d="M' . $f($x - 4) . ' ' . ($pickY - 7) . ' L' . $f($x) . ' ' . $pickY . ' L' . $f($x + 4) . ' ' . ($pickY - 7) . '" stroke-width="1.4" fill="none"/>';
+            }
             $svg .= '</g>';
             $prev = $e + ['i' => $i];
         }
+        if ($hasPm) {
+            $svg .= self::palmMutes($m, $from, $to, $pmY, $f);
+        }
         return $svg . '</svg>';
+    }
+
+    /** "7", "7b9", "7pb9r", "x". @param array<string,mixed> $n */
+    private static function fretText(array $n): string
+    {
+        if ($n['dead']) {
+            return 'x';
+        }
+        return $n['fret'] . ($n['bend'] !== null ? ($n['prebend'] ? 'pb' : 'b') . $n['bend'] . ($n['release'] ? 'r' : '') : '');
+    }
+
+    /**
+     * "PM" over each run of palm-muted notes, with a dashed line to the last note of the run.
+     *
+     * @param array<string,mixed> $m
+     */
+    private static function palmMutes(array $m, float $from, float $to, int $y, callable $f): string
+    {
+        $runs = [];
+        $run = null;
+        foreach ($m['events'] as $e) {
+            if ($e['kind'] !== 'note' || $e['start'] < $from - 1e-9 || $e['start'] >= $to - 1e-9) {
+                continue;
+            }
+            if ($e['palmMute']) {
+                $run === null ? $run = [$e['start'], $e['start']] : $run[1] = $e['start'];
+            } elseif ($run !== null) {
+                $runs[] = $run;
+                $run = null;
+            }
+        }
+        if ($run !== null) {
+            $runs[] = $run;
+        }
+        $svg = '';
+        foreach ($runs as [$a, $b]) {
+            $xa = self::x((float) $a, $from);
+            $xb = self::x((float) $b, $from);
+            $svg .= '<text class="tab-pm" x="' . $f($xa - 8) . '" y="' . $y . '">PM</text>';
+            if ($xb - $xa > 20) {
+                $svg .= '<line class="tab-pm-line" x1="' . $f($xa + 12) . '" x2="' . $f($xb + 4) . '" y1="' . ($y - 4) . '" y2="' . ($y - 4) . '" stroke-width="1" stroke-dasharray="3 3"/>';
+            }
+        }
+        return $svg;
     }
 
     /**
@@ -144,12 +223,31 @@ final class TabSvg
                 'h' => 'hammer-on to ', 'p' => 'pull-off to ', 's' => 'slide to ', default => '',
             };
             $chord = $chordAt((float) $e['start']);
-            $fn = match ($e['fn']) {
-                'chord' => 'chord tone', 'scale' => 'scale tone', default => 'chromatic',
-            };
-            $out[] = ucfirst($tech) . Pitch::display((string) $e['note']) . ' (' . Pitch::display((string) $e['token']) . ($chord !== null ? ' of ' . $chord : '') . ", {$fn})"
-                . ", string {$e['string']} fret {$e['fret']}" . ($e['bend'] !== null ? ", bent up to the pitch of fret {$e['bend']}" : '')
-                . ($e['vibrato'] ? ', with vibrato' : '') . ", {$len}";
+            $parts = [];
+            foreach ($e['notes'] as $n) {
+                if ($n['dead']) {
+                    $parts[] = "muted string {$n['string']} (x)";
+                    continue;
+                }
+                $fn = match ($n['fn']) {
+                    'chord' => 'chord tone', 'scale' => 'scale tone', default => 'chromatic',
+                };
+                $bend = '';
+                if ($n['bend'] !== null) {
+                    $bend = $n['prebend'] ? ", bent up to the pitch of fret {$n['bend']} before picking" : ", bent up to the pitch of fret {$n['bend']}";
+                    if ($n['release']) {
+                        $bend .= ' and released to ' . Pitch::display((string) ($n['releaseNote'] ?? ''));
+                    }
+                }
+                $parts[] = Pitch::display((string) $n['note']) . ' (' . Pitch::display((string) $n['token']) . ($chord !== null ? ' of ' . $chord : '') . ", {$fn})"
+                    . ", string {$n['string']} fret {$n['fret']}" . $bend;
+            }
+            $lead = count($parts) > 1 ? 'Together: ' . implode('; ', $parts) : $parts[0];
+            $out[] = ucfirst($tech . $lead)
+                . (($e['palmMute'] ?? false) ? ', palm-muted' : '')
+                . ($e['vibrato'] ? ', with vibrato' : '')
+                . (($e['pick'] ?? null) !== null ? ', ' . $e['pick'] . 'stroke' : '')
+                . ", {$len}";
         }
         return $out;
     }

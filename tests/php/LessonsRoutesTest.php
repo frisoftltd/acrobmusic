@@ -64,6 +64,11 @@ final class LessonsRoutesTest extends TestCase
         $this->assertSame([], $this->repo->progress);
     }
 
+    private static function lessonCount(): int
+    {
+        return count(array_filter(glob(dirname(__DIR__, 2) . '/content/*/*.md') ?: [], static fn (string $f): bool => basename($f) !== 'README.md' && !str_starts_with(basename($f), '_')));
+    }
+
     public function testTheListShowsTracksInOrder(): void
     {
         $this->signIn();
@@ -71,7 +76,7 @@ final class LessonsRoutesTest extends TestCase
         $this->assertSame(200, $res->status);
         $b = $res->body;
         $this->assertStringContainsString('<a href="/lessons" aria-current="page">Lessons</a>', $b);
-        $this->assertStringContainsString('0 of 6 lessons completed', $b);
+        $this->assertStringContainsString('0 of ' . self::lessonCount() . ' lessons completed', $b);
         $first = strpos($b, 'Three notes, real melodies');
         $this->assertNotFalse($first);
         $this->assertLessThan(strpos($b, 'Call and response over a 12-bar blues'), $first);
@@ -133,7 +138,7 @@ final class LessonsRoutesTest extends TestCase
         $page = $this->get("/lessons/{$slug}")->body;
         $this->assertStringContainsString('Lesson completed. Now at Introduced: Level 1: improvise with three notes, Melodic phrasing.', $page);
         $this->assertStringContainsString('<span class="badge done">Completed</span>', $page);
-        $this->assertStringContainsString('1 of 6 lessons completed', $this->get('/lessons')->body);
+        $this->assertStringContainsString('1 of ' . self::lessonCount() . ' lessons completed', $this->get('/lessons')->body);
     }
 
     public function testALessonNeverLowersASkill(): void

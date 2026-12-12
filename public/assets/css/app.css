@@ -545,6 +545,9 @@ body.js .no-js { display: none !important; }
 .tab-slur, .tab-slide { stroke: var(--muted); }
 .tab-tok { fill: var(--role, var(--muted)); font: 700 11px var(--font); }
 .tab-note-name { fill: var(--muted); font: 10px var(--font); }
+.tab-num.dead, .tab-num.pm { fill: var(--muted); }
+.tab-pm { fill: var(--muted); font: 700 10px var(--font); }
+.tab-pm-line, .tab-pick { stroke: var(--muted); }
 .tab-hit { fill: transparent; }
 .tab-note.on .tab-hit { fill: var(--accent-soft); }
 .tab-note.on .tab-num { fill: var(--accent); }

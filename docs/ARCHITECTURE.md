@@ -183,6 +183,7 @@ Authoring guide: `content/README.md`. Tracks live in `content/tracks.json`; less
 - `LessonImporter` (`php bin/import-content.php [--dry-run] [--force]`) upserts tracks, lessons, sections, lesson_skills and prerequisites in one transaction; unchanged files are skipped; published lessons whose files disappear become drafts.
 - Pages: `/lessons` (published lessons by pillar priority and track), `/lessons/{slug}`. Each section can be marked done (`lesson_progress.sections_done` bitmask). The self-assessment needs every checklist item ticked, a 1-5 rating and sections 1-7 done; then the lesson is completed and each taught skill goes to at least level 1 (Introduced). Self-ratings never lift a skill further. `lesson-page.js` draws the widgets and plays phrases (count-in, optional chords) and looped backing tracks with Web Audio.
 - No schema change: the step uses the tables from step 2.
+- Step 6b (technique): phrase notes gained double stops (`4/7+2/10`), dead notes (`3/x`), palm mute (`m`), pre-bend and release (`7pb9r`), and `picking=alternate|economy` (down/up strokes computed per picked note; economy keeps the direction on a string change). The phrase player has Loop and Click. Migration `005_technique_and_style_skills.sql` adds tech-trills, tech-muting, tech-alternate-picking, tech-economy-picking and five style skills (style-blues-rock, style-latin, style-jazz, style-rnb, style-pop-fusion); it only inserts, so it is safe to rerun.
 
 ## Build order
 

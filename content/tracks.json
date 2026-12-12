@@ -12,5 +12,12 @@
     "name": "Soloing over chord changes",
     "description": "Hear and show the harmony in your lines: chord tones, guide tones and chromatic approaches.",
     "order": 20
+  },
+  {
+    "code": "lead-technique",
+    "pillar": "soloing",
+    "name": "Lead guitar technique",
+    "description": "The physical vocabulary of a lead player: slides, legato, trills, bends, vibrato, muting, picking, double stops and octaves. Each one drilled slowly, then used in real phrases.",
+    "order": 30
   }
 ]

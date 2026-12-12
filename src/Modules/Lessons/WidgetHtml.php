@@ -57,6 +57,8 @@ final class WidgetHtml
         $opts = implode('', array_map(static fn (int $t): string => '<option value="' . $t . '"' . ($t === $tempo ? ' selected' : '') . '>' . $t . ' BPM</option>', $tempos));
         $extra = $phrase
             ? '<label class="lw-check"><input type="checkbox" class="lw-comp" checked> With chords</label>'
+                . '<label class="lw-check"><input type="checkbox" class="lw-click"> Click</label>'
+                . '<label class="lw-check"><input type="checkbox" class="lw-loop"> Loop</label>'
             : '<label class="lw-check"><input type="checkbox" class="lw-click" checked> Click</label>';
         return '<div class="lw-controls" hidden>'
             . '<button type="button" class="button lw-play">' . e($play) . '</button>'

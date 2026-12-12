@@ -120,6 +120,11 @@ final class SeedReader
         $sql = self::sql();
         $block = substr($sql, (int) strrpos($sql, 'INSERT INTO skills (pillar_id, kind, code, name, sort_order) VALUES'));
         preg_match_all("/^\s*\((\d), '[a-z]+', '([a-z0-9-]+)',\s*'((?:[^']|'')*)', \d+\)/m", $block, $m, PREG_SET_ORDER);
+        // Later skills come from migrations written in the same row format.
+        foreach (glob(dirname(__DIR__, 3) . '/database/migrations/*_skills.sql') ?: [] as $file) {
+            preg_match_all("/^\s*\((\d), '[a-z]+', '([a-z0-9-]+)',\s*'((?:[^']|'')*)', \d+\)/m", (string) file_get_contents($file), $more, PREG_SET_ORDER);
+            $m = array_merge($m, $more);
+        }
         foreach ($m as $r) {
             $out[$r[2]] = ['code' => $r[2], 'name' => str_replace("''", "'", $r[3]), 'pillar' => $pillars[(int) $r[1]]];
         }
