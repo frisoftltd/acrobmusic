@@ -33,5 +33,19 @@
     "name": "Extensions, voice leading and substitution",
     "description": "Ninths and thirteenths, smooth voice leading and the tritone substitution: the sounds of modern jazz, R&B and neo-soul.",
     "order": 20
+  },
+  {
+    "code": "scales-modes",
+    "pillar": "scales_modes",
+    "name": "The major scale and its modes",
+    "description": "One scale, seven modes: hear what each mode's characteristic note does and use Dorian, Aeolian and Mixolydian over the chords they belong to.",
+    "order": 10
+  },
+  {
+    "code": "fretboard-map",
+    "pillar": "fretboard",
+    "name": "Map the neck",
+    "description": "Know every note, see every chord shape in five places, and connect the neck with triads on the top strings.",
+    "order": 10
   }
 ]
