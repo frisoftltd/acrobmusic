@@ -24,7 +24,7 @@ final class AppTest extends TestCase
     {
         $this->session = new ArraySession();
         $this->store = new FakeUserStore();
-        $this->store->addUser(7, 'alex@example.com', 'correct horse battery', 'Alex');
+        $this->store->addUser(7, 'alex@example.com', 'correct horse battery', 'Alex', 'Africa/Kigali', 'alex_g');
     }
 
     /** @param class-string[] $modules */
@@ -139,14 +139,16 @@ final class AppTest extends TestCase
         $res = $this->app()->handle(new Request('GET', '/login'));
         $this->assertSame(200, $res->status);
         $this->assertStringContainsString('name="_csrf"', $res->body);
-        $this->assertStringContainsString('name="email"', $res->body);
+        $this->assertStringContainsString('name="identifier"', $res->body);
+        $this->assertStringContainsString('Email or username', $res->body);
+        $this->assertStringContainsString('type="text"', $res->body);
         $this->assertArrayHasKey('Content-Security-Policy', $res->headers);
         $this->assertSame('no-store', $res->headers['Cache-Control']);
     }
 
     public function testLoginPostWithoutATokenIsBadRequest(): void
     {
-        $res = $this->app()->handle($this->post('/login', ['email' => 'alex@example.com', 'password' => 'correct horse battery']));
+        $res = $this->app()->handle($this->post('/login', ['identifier' => 'alex@example.com', 'password' => 'correct horse battery']));
         $this->assertSame(400, $res->status);
         $this->assertNull($this->session->get('uid'));
     }
@@ -156,18 +158,38 @@ final class AppTest extends TestCase
         $app = $this->app();
         $token = $this->token($app);
         $res = $app->handle($this->post('/login', [
-            '_csrf' => $token, 'email' => 'alex@example.com', 'password' => 'correct horse battery',
+            '_csrf' => $token, 'identifier' => 'alex@example.com', 'password' => 'correct horse battery',
         ]));
         $this->assertSame(303, $res->status);
         $this->assertSame('/dashboard', $res->headers['Location']);
         $this->assertSame(7, $this->session->get('uid'));
     }
 
+    public function testLoginWithAUsernameRedirectsToTheDashboard(): void
+    {
+        $app = $this->app();
+        $token = $this->token($app);
+        $res = $app->handle($this->post('/login', [
+            '_csrf' => $token, 'identifier' => 'Alex_G', 'password' => 'correct horse battery',
+        ]));
+        $this->assertSame(303, $res->status);
+        $this->assertSame('/dashboard', $res->headers['Location']);
+        $this->assertSame(7, $this->session->get('uid'));
+    }
+
+    public function testFailedLoginKeepsWhatWasTypedInTheField(): void
+    {
+        $app = $this->app();
+        $token = $this->token($app);
+        $res = $app->handle($this->post('/login', ['_csrf' => $token, 'identifier' => 'alex_g', 'password' => 'nope']));
+        $this->assertStringContainsString('value="alex_g"', $res->body);
+    }
+
     public function testLoginWithAWrongPasswordShowsTheGenericMessage(): void
     {
         $app = $this->app();
         $token = $this->token($app);
-        $res = $app->handle($this->post('/login', ['_csrf' => $token, 'email' => 'alex@example.com', 'password' => 'nope']));
+        $res = $app->handle($this->post('/login', ['_csrf' => $token, 'identifier' => 'alex@example.com', 'password' => 'nope']));
         $this->assertSame(401, $res->status);
         $this->assertStringContainsString('Email or password is incorrect.', $res->body);
         $this->assertNull($this->session->get('uid'));
@@ -177,7 +199,7 @@ final class AppTest extends TestCase
     {
         $app = $this->app();
         $token = $this->token($app);
-        $bad = ['_csrf' => $token, 'email' => 'alex@example.com', 'password' => 'nope'];
+        $bad = ['_csrf' => $token, 'identifier' => 'alex@example.com', 'password' => 'nope'];
         for ($i = 0; $i < 5; $i++) {
             $app->handle($this->post('/login', $bad));
         }
@@ -192,11 +214,11 @@ final class AppTest extends TestCase
         $app = $this->app(true, 'production', [DashboardModule::class]);
         // Any layout page shows the nav; the login form redirects when signed in, so render via logout form check.
         $services = (new \ReflectionProperty($app, 'services'))->getValue($app);
-        $html = $services->page(new Request('GET', '/dashboard'), 'auth/login', ['error' => null, 'email' => ''])->body;
+        $html = $services->page(new Request('GET', '/dashboard'), 'auth/login', ['error' => null, 'identifier' => ''])->body;
         $this->assertStringContainsString('href="/dashboard"', $html);
 
         $services->auth->logout();
-        $html = $services->page(new Request('GET', '/login'), 'auth/login', ['error' => null, 'email' => ''])->body;
+        $html = $services->page(new Request('GET', '/login'), 'auth/login', ['error' => null, 'identifier' => ''])->body;
         $this->assertStringNotContainsString('href="/dashboard"', $html);
     }
 
@@ -205,7 +227,7 @@ final class AppTest extends TestCase
         $this->session->set('uid', 7);
         $app = $this->app(true, 'production', []);
         $services = (new \ReflectionProperty($app, 'services'))->getValue($app);
-        $html = $services->page(new Request('GET', '/x'), 'auth/login', ['error' => null, 'email' => ''])->body;
+        $html = $services->page(new Request('GET', '/x'), 'auth/login', ['error' => null, 'identifier' => ''])->body;
         $this->assertStringNotContainsString('href="/dashboard"', $html);
         $this->assertStringContainsString('Sign out', $html);
     }

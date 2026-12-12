@@ -35,6 +35,9 @@ The dashboard needs a signed-in user. A fresh install gets the `login_attempts` 
 # existing database only: add the sign-in throttle table once
 mysql -u <user> -p <database> < database/migrations/001_login_attempts.sql
 
+# existing database only: add the optional username column (sign in with a username or an email)
+mysql -u <user> -p <database> < database/migrations/002_usernames.sql
+
 # create your login (asks for email, display name and a password of 12+ characters)
 php bin/create-user.php
 
@@ -42,7 +45,7 @@ php bin/create-user.php
 php bin/check-dashboard.php you@example.com
 ```
 
-`php bin/create-user.php --reset` changes the password of an existing email. The password prompt is hidden and needs a Linux terminal, so run it on the server.
+`php bin/create-user.php --reset` changes the password of an existing email, and `php bin/create-user.php --set-username <email>` sets or changes a username (3 to 40 letters, digits, dots, underscores or hyphens, no `@`; stored lowercase). The sign-in form accepts either the email or the username. The password prompt is hidden and needs a Linux terminal, so run it on the server.
 
 PHP tests need no database: `composer install`, then `vendor/bin/phpunit`.
 

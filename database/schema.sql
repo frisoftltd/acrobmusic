@@ -21,6 +21,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 CREATE TABLE users (
   id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
   email             VARCHAR(190) NOT NULL,
+  username          VARCHAR(40)  NULL COMMENT 'Optional sign-in name; 3-40 of A-Z a-z 0-9 . _ - ; stored lowercase; never contains @',
   password_hash     VARCHAR(255) NOT NULL,
   display_name      VARCHAR(100) NOT NULL,
   timezone          VARCHAR(64)  NOT NULL DEFAULT 'Africa/Kigali',
@@ -32,6 +33,7 @@ CREATE TABLE users (
   last_login_at     DATETIME NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_users_email (email),
+  UNIQUE KEY uq_users_username (username),
   CONSTRAINT ck_users_frets CHECK (fret_count BETWEEN 12 AND 24),
   CONSTRAINT fk_users_tuning FOREIGN KEY (default_tuning_id) REFERENCES tunings (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -52,7 +52,7 @@ final class ViewTest extends TestCase
             'currentPath' => '/login',
             'csrfField' => '<input type="hidden" name="_csrf" value="t">',
             'error' => 'Bad <login>',
-            'email' => '"><x>',
+            'identifier' => '"><x>',
         ], 'layout');
 
         $this->assertStringContainsString('<title>A &lt;b&gt;title&lt;/b&gt; · Guitar Mastery</title>', $html);
@@ -71,7 +71,7 @@ final class ViewTest extends TestCase
             'currentPath' => '/dashboard',
             'csrfField' => '',
             'error' => null,
-            'email' => '',
+            'identifier' => '',
         ], 'layout');
 
         $this->assertStringContainsString('<a href="/dashboard" aria-current="page">Dashboard</a>', $html);

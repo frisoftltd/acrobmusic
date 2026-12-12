@@ -40,9 +40,13 @@ final class Auth
         return ($this->clock)();
     }
 
-    public function attempt(string $email, string $password, string $ip): AuthResult
+    /**
+     * @param string $identifier an email address (contains @) or a username
+     */
+    public function attempt(string $identifier, string $password, string $ip): AuthResult
     {
-        $email = strtolower(trim($email));
+        $typed = trim($identifier);
+        $key = strtolower($typed);
         $now = $this->now();
 
         $since = $now->modify('-' . self::WINDOW_MINUTES . ' minutes');
@@ -50,19 +54,22 @@ final class Auth
             return new AuthResult(false, self::LOCKED, true);
         }
 
-        $row = $this->users->findByEmail($email);
+        // A username can never contain @, so the two kinds of identifier cannot collide.
+        $row = str_contains($key, '@')
+            ? $this->users->findByEmail($key)
+            : $this->users->findByUsername($key);
         // Always run one password_verify so a missing account costs the same time as a wrong password.
         $hash = $row['password_hash'] ?? password_hash('not-a-real-password', PASSWORD_DEFAULT);
         $valid = password_verify($password, $hash) && $row !== null;
 
         if (!$valid) {
-            $this->users->recordAttempt($ip, $email, false, $now);
+            $this->users->recordAttempt($ip, $typed, false, $now);
             return new AuthResult(false, self::BAD_CREDENTIALS);
         }
 
         $this->session->regenerate();
         $this->session->set(self::SESSION_KEY, $row['id']);
-        $this->users->recordAttempt($ip, $email, true, $now);
+        $this->users->recordAttempt($ip, $typed, true, $now);
         $this->users->touchLogin($row['id'], $now);
         $this->user = null;
         return new AuthResult(true);

@@ -12,6 +12,9 @@ interface UserStore
     /** @return array{id:int,email:string,password_hash:string,display_name:string,timezone:string}|null */
     public function findByEmail(string $email): ?array;
 
+    /** @return array{id:int,email:string,password_hash:string,display_name:string,timezone:string}|null */
+    public function findByUsername(string $username): ?array;
+
     /** Never includes the password hash. @return array{id:int,email:string,display_name:string,timezone:string}|null */
     public function findById(int $id): ?array;
 

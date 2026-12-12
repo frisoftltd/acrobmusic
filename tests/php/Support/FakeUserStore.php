@@ -15,12 +15,15 @@ final class FakeUserStore implements UserStore
     public array $attempts = [];
     /** @var array<int,DateTimeImmutable> */
     public array $logins = [];
+    /** @var string[] which lookup ran, e.g. "email:a@b.c" or "username:alex" */
+    public array $lookups = [];
 
-    public function addUser(int $id, string $email, string $password, string $name = 'Alex', string $tz = 'Africa/Kigali'): void
+    public function addUser(int $id, string $email, string $password, string $name = 'Alex', string $tz = 'Africa/Kigali', ?string $username = null): void
     {
         $this->users[$id] = [
             'id' => $id,
             'email' => $email,
+            'username' => $username,
             'password_hash' => password_hash($password, PASSWORD_DEFAULT),
             'display_name' => $name,
             'timezone' => $tz,
@@ -29,8 +32,20 @@ final class FakeUserStore implements UserStore
 
     public function findByEmail(string $email): ?array
     {
+        $this->lookups[] = 'email:' . $email;
         foreach ($this->users as $u) {
             if ($u['email'] === $email) {
+                return $u;
+            }
+        }
+        return null;
+    }
+
+    public function findByUsername(string $username): ?array
+    {
+        $this->lookups[] = 'username:' . $username;
+        foreach ($this->users as $u) {
+            if ($u['username'] !== null && $u['username'] === $username) {
                 return $u;
             }
         }
@@ -43,7 +58,7 @@ final class FakeUserStore implements UserStore
             return null;
         }
         $u = $this->users[$id];
-        unset($u['password_hash']);
+        unset($u['password_hash'], $u['username']);
         return $u;
     }
 

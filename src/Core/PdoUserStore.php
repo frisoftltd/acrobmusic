@@ -28,6 +28,16 @@ final class PdoUserStore implements UserStore
         return $row === false ? null : $this->normalise($row);
     }
 
+    public function findByUsername(string $username): ?array
+    {
+        $st = $this->db->pdo()->prepare(
+            'SELECT id, email, password_hash, display_name, timezone FROM users WHERE username = :username'
+        );
+        $st->execute(['username' => $username]);
+        $row = $st->fetch();
+        return $row === false ? null : $this->normalise($row);
+    }
+
     public function findById(int $id): ?array
     {
         $st = $this->db->pdo()->prepare(

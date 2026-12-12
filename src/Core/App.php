@@ -84,24 +84,24 @@ final class App
         if ($this->services->auth->user() !== null) {
             return Response::redirect('/dashboard');
         }
-        return $this->services->page($request, 'auth/login', ['title' => 'Sign in', 'error' => null, 'email' => '']);
+        return $this->services->page($request, 'auth/login', ['title' => 'Sign in', 'error' => null, 'identifier' => '']);
     }
 
     private function login(Request $request): Response
     {
-        $email = $request->post['email'] ?? '';
+        $identifier = $request->post['identifier'] ?? '';
         $password = $request->post['password'] ?? '';
-        $email = is_string($email) ? $email : '';
+        $identifier = is_string($identifier) ? $identifier : '';
         $password = is_string($password) ? $password : '';
 
-        $result = $this->services->auth->attempt($email, $password, $request->ip);
+        $result = $this->services->auth->attempt($identifier, $password, $request->ip);
         if ($result->ok) {
             return Response::redirect('/dashboard');
         }
         return $this->services->page(
             $request,
             'auth/login',
-            ['title' => 'Sign in', 'error' => $result->message, 'email' => $email],
+            ['title' => 'Sign in', 'error' => $result->message, 'identifier' => $identifier],
             $result->locked ? 429 : 401
         );
     }
