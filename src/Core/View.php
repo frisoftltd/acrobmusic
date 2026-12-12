@@ -21,6 +21,11 @@ final class View
     /** @param array<string,mixed> $data */
     public function render(string $template, array $data = [], ?string $layout = null): string
     {
+        // Templates include a partial by calling $partial('name', ['key' => 'value']) and echoing the result.
+        $partial = function (string $name, array $vars = []) use (&$partial): string {
+            return $this->capture('partials/' . $name, $vars + ['partial' => $partial]);
+        };
+        $data['partial'] = $partial;
         $content = $this->capture($template, $data);
         if ($layout === null) {
             return $content;

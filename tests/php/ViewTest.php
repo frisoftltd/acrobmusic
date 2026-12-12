@@ -30,7 +30,7 @@ final class ViewTest extends TestCase
         $repo = new FakeDashboardRepository();
         $repo->pillars = [['id' => 1, 'code' => 'p', 'name' => 'Pillar <i>one</i>', 'priority' => 1]];
         $name = '<script>alert("x")</script>';
-        $model = (new DashboardService($repo))->build(
+        $model = (new DashboardService($repo, new \Tests\Support\FakeLibraryRepository()))->build(
             ['id' => 1, 'display_name' => $name, 'timezone' => 'Africa/Kigali'],
             new DateTimeImmutable('2026-12-12 10:00:00', new DateTimeZone('UTC'))
         );

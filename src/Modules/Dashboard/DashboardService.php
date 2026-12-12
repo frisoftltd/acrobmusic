@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Dashboard;
 
+use App\Modules\Library\LibraryRepository;
+use App\Modules\Library\LibraryService;
 use App\Modules\Progress\MasteryLevel;
+use App\Modules\Progress\MasteryStats;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
@@ -26,8 +29,10 @@ final class DashboardService
         'sing_check' => 'Singing checks',
     ];
 
-    public function __construct(private readonly DashboardRepository $repo)
-    {
+    public function __construct(
+        private readonly DashboardRepository $repo,
+        private readonly LibraryRepository $library
+    ) {
     }
 
     /**
@@ -44,12 +49,21 @@ final class DashboardService
 
         $published = $this->countMap($this->repo->publishedLessonsPerPillar());
         $anyPublished = array_sum($published) > 0;
+        $practice = $this->practice($uid, $today);
+        $pillars = $this->pillars($uid, $published);
 
         return [
             'welcome' => (string) $user['display_name'],
             'today' => $nowLocal->format('l j F Y'),
-            'practice' => $this->practice($uid, $today),
-            'pillars' => $this->pillars($uid, $published),
+            'stats' => [
+                'streak' => $practice['streak'],
+                'minutes7' => $practice['minutes7'],
+                'proficient' => array_sum(array_column($pillars, 'proficientPlus')),
+                'skillsTotal' => array_sum(array_column($pillars, 'skillTotal')),
+            ],
+            'practice' => $practice,
+            'pillars' => $pillars,
+            'nextUp' => $this->nextUp($uid, $pillars),
             'continue' => $this->continueLearning($uid, $anyPublished),
             'reviews' => $this->reviews($uid, $today),
             'assessments' => $this->assessments($uid, $tz, $utc),
@@ -128,30 +142,20 @@ final class DashboardService
         foreach ($pillars as $p) {
             $id = (int) $p['id'];
             $counts = $levels[$id] ?? [];
-            $total = array_sum($counts);
-
-            $bar = [];
-            $x = 0.0;
-            foreach (MasteryLevel::cases() as $level) {
-                $n = $counts[$level->value] ?? 0;
-                $width = $total > 0 ? $n / $total * 100 : 0.0;
-                $bar[] = [
-                    'level' => $level->value,
-                    'label' => $level->label(),
-                    'count' => $n,
-                    'x' => sprintf('%.2F', $x),
-                    'width' => sprintf('%.2F', $width),
-                ];
-                $x += $width;
-            }
+            $counts = $counts + array_fill_keys([0, 1, 2, 3, 4], 0);
+            $total = MasteryStats::total($counts);
 
             $pub = $published[$id] ?? 0;
             $out[] = [
                 'id' => $id,
+                'code' => (string) $p['code'],
+                'href' => LibraryService::pillarHref((string) $p['code']),
                 'name' => (string) $p['name'],
+                'priority' => (int) $p['priority'],
                 'skillTotal' => $total,
-                'levels' => $bar,
-                'proficientPlus' => ($counts[MasteryLevel::Proficient->value] ?? 0) + ($counts[MasteryLevel::Mastered->value] ?? 0),
+                'levels' => MasteryStats::bar($counts),
+                'ringPercent' => MasteryStats::ringPercent($counts),
+                'proficientPlus' => MasteryStats::proficientPlus($counts),
                 'skillsMessage' => $total === 0 ? 'No skills defined for this pillar yet.' : null,
                 'lessonsPublished' => $pub,
                 'lessonsCompleted' => $completed[$id] ?? 0,
@@ -240,6 +244,60 @@ final class DashboardService
         ];
     }
 
+    /**
+     * "Next up in your top pillar": from the highest-priority pillar that has skills, the first skill
+     * (by sort_order, then kind order, then code) whose level is below Proficient.
+     *
+     * @param array<int,array<string,mixed>> $pillars pillar models in priority order
+     * @return array<string,mixed>
+     */
+    private function nextUp(int $uid, array $pillars): array
+    {
+        $heading = 'Next up in your top pillar';
+        foreach ($pillars as $p) {
+            if ($p['skillTotal'] === 0) {
+                continue;
+            }
+            $skills = $this->library->pillarSkills($uid, (int) $p['id']);
+            $kindRank = array_flip(LibraryService::KIND_ORDER);
+            usort(
+                $skills,
+                static fn (array $a, array $b): int => [(int) $a['sort_order'], $kindRank[$a['kind']] ?? 99, (string) $a['code']]
+                    <=> [(int) $b['sort_order'], $kindRank[$b['kind']] ?? 99, (string) $b['code']]
+            );
+            foreach ($skills as $s) {
+                $level = MasteryLevel::from((int) $s['level']);
+                if ($level->value < MasteryLevel::Proficient->value) {
+                    $next = $level->next();
+                    return [
+                        'heading' => $heading,
+                        'pillarName' => $p['name'],
+                        'skill' => [
+                            'name' => (string) $s['name'],
+                            'href' => LibraryService::skillHref((string) $s['code']),
+                            'levelLabel' => $level->label(),
+                            'nextLabel' => $next?->label(),
+                            'nextRule' => $next?->rule(),
+                        ],
+                        'message' => null,
+                    ];
+                }
+            }
+            return [
+                'heading' => $heading,
+                'pillarName' => $p['name'],
+                'skill' => null,
+                'message' => 'Every skill in ' . $p['name'] . ' is at Proficient or above.',
+            ];
+        }
+        return [
+            'heading' => $heading,
+            'pillarName' => null,
+            'skill' => null,
+            'message' => 'No skills are defined yet.',
+        ];
+    }
+
     /** @return array<string,mixed> */
     private function library(): array
     {
@@ -253,6 +311,9 @@ final class DashboardService
             'scaleTypes' => $scales,
             'progressions' => $progs,
             'tunings' => $tunings,
+            'chordHref' => '/pillars/harmony#chord',
+            'scaleHref' => '/pillars/scales_modes#scale',
+            'progressionHref' => '/pillars/harmony#progression',
             'summary' => sprintf(
                 '%d %s, %d %s, %d %s, %d %s.',
                 $chords,

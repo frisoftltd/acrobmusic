@@ -6,14 +6,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#17120f">
   <title><?= e($title) ?> · Guitar Mastery</title>
   <link rel="stylesheet" href="/assets/css/app.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="site-header">
-  <a class="brand" href="/">Guitar Mastery</a>
+<header class="topbar">
+  <a class="brand" href="/">
+    <svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false">
+      <path class="pick" d="M16 2.5c-5.6 0-10.2 2.3-10.2 8.4 0 6.6 5.6 16.6 10.2 18.6 4.6-2 10.2-12 10.2-18.6C26.2 4.8 21.6 2.5 16 2.5z"/>
+      <path class="pick-shine" d="M11 8.6c1.2-1.4 3.2-2.2 5-2.2"/>
+    </svg>
+    <span>Guitar Mastery</span>
+  </a>
 <?php if ($user !== null): ?>
   <nav aria-label="Main">
     <ul>

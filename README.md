@@ -9,7 +9,7 @@ Stack: PHP 8.2+, MySQL 8 / MariaDB 10.6+, vanilla JavaScript (ES modules), HTML 
 | --- | --- | --- |
 | 1 | Application architecture | Done ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) |
 | 2 | Database schema | Done (`database/`) |
-| 3 | Learning dashboard | Done |
+| 3 | Learning dashboard, pillar pages (`/pillars/{code}`) and skill pages (`/skills/{code}`) | Done |
 | 4 | Interactive fretboard | Not started |
 | 5 | Chord and scale visualization | Not started |
 | 6 | Lesson engine | Not started |
@@ -41,7 +41,7 @@ mysql -u <user> -p <database> < database/migrations/002_usernames.sql
 # create your login (asks for email, display name and a password of 12+ characters)
 php bin/create-user.php
 
-# optional: run every dashboard query against the real database
+# optional: run the dashboard, pillar and skill page queries against the real database
 php bin/check-dashboard.php you@example.com
 ```
 

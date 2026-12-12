@@ -1,119 +1,141 @@
 <?php
-/** @var array<string,mixed> $d Dashboard view model from DashboardService */
+/** @var array<string,mixed> $d Dashboard view model from DashboardService @var callable $partial */
+$stats = $d['stats'];
 $practice = $d['practice'];
+$next = $d['nextUp'];
+$lib = $d['library'];
 ?>
-<header class="page-head">
-  <h1>Welcome back, <?= e($d['welcome']) ?></h1>
-  <p class="muted"><?= e($d['today']) ?></p>
-</header>
-
-<section class="card" aria-labelledby="h-practice">
-  <h2 id="h-practice">Practice</h2>
+<section class="hero" aria-labelledby="h-welcome">
+  <div class="fretmotif" aria-hidden="true"></div>
+  <div class="hero-inner">
+    <p class="eyebrow"><?= e($d['today']) ?></p>
+    <h1 id="h-welcome">Welcome back, <?= e($d['welcome']) ?></h1>
+    <dl class="tiles">
+      <div class="tile">
+        <dt>Practice streak</dt>
+        <dd><span class="num"><?= e($stats['streak']) ?></span> <?= $stats['streak'] === 1 ? 'day' : 'days' ?></dd>
+      </div>
+      <div class="tile">
+        <dt>Minutes, last 7 days</dt>
+        <dd><span class="num"><?= e($stats['minutes7']) ?></span> min</dd>
+      </div>
+      <div class="tile">
+        <dt>Skills at Proficient or above</dt>
+        <dd><span class="num"><?= e($stats['proficient']) ?></span> of <?= e($stats['skillsTotal']) ?></dd>
+      </div>
+    </dl>
 <?php if ($practice['emptyMessage'] !== null): ?>
-  <p class="empty"><?= e($practice['emptyMessage']) ?></p>
+    <p class="hero-note"><?= e($practice['emptyMessage']) ?></p>
+<?php endif; ?>
+  </div>
+</section>
+
+<section class="card next" aria-labelledby="h-next">
+  <h2 id="h-next"><?= e($next['heading']) ?></h2>
+<?php if ($next['skill'] !== null): ?>
+  <p class="next-skill"><a href="<?= e($next['skill']['href']) ?>"><?= e($next['skill']['name']) ?></a></p>
+  <p class="muted">In <?= e($next['pillarName']) ?>. Now: <strong><?= e($next['skill']['levelLabel']) ?></strong>.
+<?php if ($next['skill']['nextRule'] !== null): ?>
+    To reach <strong><?= e($next['skill']['nextLabel']) ?></strong>: <?= e($next['skill']['nextRule']) ?>
+<?php endif; ?>
+  </p>
 <?php else: ?>
-  <dl class="stats">
-    <div><dt>Current streak</dt><dd><?= e($practice['streak']) ?> <?= $practice['streak'] === 1 ? 'day' : 'days' ?></dd></div>
-    <div><dt>Last 7 days: sessions</dt><dd><?= e($practice['sessions7']) ?></dd></div>
-    <div><dt>Last 7 days: minutes</dt><dd><?= e($practice['minutes7']) ?></dd></div>
-  </dl>
+  <p class="muted"><?= e($next['message']) ?></p>
 <?php endif; ?>
 </section>
 
-<section class="card" aria-labelledby="h-skills">
-  <h2 id="h-skills">Skills by pillar</h2>
+<h2 class="section-title" id="h-pillars">Pillars</h2>
+<div class="grid pillars" aria-labelledby="h-pillars">
 <?php foreach ($d['pillars'] as $p): ?>
-  <article class="pillar">
-    <h3><?= e($p['name']) ?></h3>
+  <a class="card pillar-card" href="<?= e($p['href']) ?>">
+    <span class="pc-head">
+      <span class="pc-name"><?= e($p['name']) ?></span>
+      <span class="muted small">Priority <?= e($p['priority']) ?></span>
+    </span>
+    <span class="pc-body">
+      <?= $partial('ring', ['pct' => $p['ringPercent']]) ?>
+      <span class="pc-facts">
+        <span><strong class="num"><?= e($p['skillTotal']) ?></strong> <?= $p['skillTotal'] === 1 ? 'skill' : 'skills' ?></span>
 <?php if ($p['skillsMessage'] !== null): ?>
-    <p class="empty"><?= e($p['skillsMessage']) ?></p>
+        <span class="muted small"><?= e($p['skillsMessage']) ?></span>
 <?php else: ?>
-    <?php
-    $summary = [];
-    foreach ($p['levels'] as $lv) {
-        $summary[] = $lv['label'] . ' ' . $lv['count'];
-    }
-    ?>
-    <svg class="levelbar" viewBox="0 0 100 3" preserveAspectRatio="none" role="img"
-         aria-label="<?= e('Skill levels: ' . implode(', ', $summary)) ?>">
-<?php foreach ($p['levels'] as $lv): ?>
-<?php if ($lv['count'] > 0): ?>
-      <rect class="lv<?= e($lv['level']) ?>" x="<?= e($lv['x']) ?>" y="0" width="<?= e($lv['width']) ?>" height="3"/>
-<?php endif; ?>
-<?php endforeach; ?>
-    </svg>
-    <ul class="legend">
-<?php foreach ($p['levels'] as $lv): ?>
-      <li><span class="swatch lv<?= e($lv['level']) ?>" aria-hidden="true"></span><?= e($lv['label']) ?> <strong><?= e($lv['count']) ?></strong></li>
-<?php endforeach; ?>
-    </ul>
-    <p><?= e($p['proficientPlus']) ?> of <?= e($p['skillTotal']) ?> skills at Proficient or above</p>
+        <span class="muted small"><?= e($p['proficientPlus']) ?> at Proficient or above</span>
 <?php endif; ?>
 <?php if ($p['lessonsMessage'] !== null): ?>
-    <p class="empty"><?= e($p['lessonsMessage']) ?></p>
+        <span class="muted small">No lessons published yet (build step 6).</span>
 <?php else: ?>
-    <p><?= e($p['lessonsCompleted']) ?> of <?= e($p['lessonsPublished']) ?> lessons completed</p>
+        <span class="muted small"><?= e($p['lessonsCompleted']) ?> of <?= e($p['lessonsPublished']) ?> lessons completed</span>
 <?php endif; ?>
-  </article>
+      </span>
+    </span>
+    <?= $partial('levelbar', ['levels' => $p['levels']]) ?>
+  </a>
 <?php endforeach; ?>
-</section>
+</div>
 
-<section class="card" aria-labelledby="h-continue">
-  <h2 id="h-continue">Continue learning</h2>
+<div class="grid panels">
+  <section class="card" aria-labelledby="h-continue">
+    <h2 id="h-continue">Continue learning</h2>
 <?php if ($d['continue']['emptyMessage'] !== null): ?>
-  <p class="empty"><?= e($d['continue']['emptyMessage']) ?></p>
+    <p class="empty"><?= e($d['continue']['emptyMessage']) ?></p>
 <?php else: ?>
-  <ul class="rows">
+    <ul class="rows">
 <?php foreach ($d['continue']['items'] as $i): ?>
-    <li><span><?= e($i['title']) ?></span><span class="muted"><?= e($i['sectionsDone']) ?> of 8 sections done</span></li>
+      <li><span><?= e($i['title']) ?></span><span class="muted"><?= e($i['sectionsDone']) ?> of 8 sections done</span></li>
 <?php endforeach; ?>
-  </ul>
+    </ul>
 <?php endif; ?>
-</section>
+  </section>
 
-<section class="card" aria-labelledby="h-reviews">
-  <h2 id="h-reviews">Reviews due</h2>
+  <section class="card" aria-labelledby="h-reviews">
+    <h2 id="h-reviews">Reviews due</h2>
 <?php if ($d['reviews']['emptyMessage'] !== null): ?>
-  <p class="empty"><?= e($d['reviews']['emptyMessage']) ?></p>
+    <p class="empty"><?= e($d['reviews']['emptyMessage']) ?></p>
 <?php else: ?>
-  <ul class="rows">
+    <ul class="rows">
 <?php foreach ($d['reviews']['items'] as $i): ?>
-    <li><span><?= e($i['name']) ?></span><span class="muted">due <?= e($i['due']) ?></span></li>
+      <li><span><?= e($i['name']) ?></span><span class="muted">due <?= e($i['due']) ?></span></li>
 <?php endforeach; ?>
-  </ul>
+    </ul>
 <?php endif; ?>
-</section>
+  </section>
 
-<section class="card" aria-labelledby="h-assess">
-  <h2 id="h-assess">Recent assessments</h2>
+  <section class="card" aria-labelledby="h-assess">
+    <h2 id="h-assess">Recent assessments</h2>
 <?php if ($d['assessments']['emptyMessage'] !== null): ?>
-  <p class="empty"><?= e($d['assessments']['emptyMessage']) ?></p>
+    <p class="empty"><?= e($d['assessments']['emptyMessage']) ?></p>
 <?php else: ?>
-  <ul class="rows">
+    <ul class="rows">
 <?php foreach ($d['assessments']['items'] as $i): ?>
-    <li>
-      <span><?= e($i['title']) ?></span>
-      <span class="muted"><?= $i['score'] === null ? '' : e($i['score']) . '%, ' ?><?= $i['passed'] ? 'Passed' : 'Not passed' ?>, <?= e($i['date']) ?></span>
-    </li>
+      <li>
+        <span><?= e($i['title']) ?></span>
+        <span class="muted"><?= $i['score'] === null ? '' : e($i['score']) . '%, ' ?><?= $i['passed'] ? 'Passed' : 'Not passed' ?>, <?= e($i['date']) ?></span>
+      </li>
 <?php endforeach; ?>
-  </ul>
+    </ul>
 <?php endif; ?>
-</section>
+  </section>
 
-<section class="card" aria-labelledby="h-ear">
-  <h2 id="h-ear">Ear training <span class="muted">(last 30 days)</span></h2>
+  <section class="card" aria-labelledby="h-ear">
+    <h2 id="h-ear">Ear training <span class="muted small">(last 30 days)</span></h2>
 <?php if ($d['ear']['emptyMessage'] !== null): ?>
-  <p class="empty"><?= e($d['ear']['emptyMessage']) ?></p>
+    <p class="empty"><?= e($d['ear']['emptyMessage']) ?></p>
 <?php else: ?>
-  <ul class="rows">
+    <ul class="rows">
 <?php foreach ($d['ear']['rows'] as $r): ?>
-    <li><span><?= e($r['label']) ?></span><span class="muted"><?= e($r['correct']) ?> of <?= e($r['answered']) ?> (<?= e($r['percent']) ?>%)</span></li>
+      <li><span><?= e($r['label']) ?></span><span class="muted"><?= e($r['correct']) ?> of <?= e($r['answered']) ?> (<?= e($r['percent']) ?>%)</span></li>
 <?php endforeach; ?>
-  </ul>
+    </ul>
 <?php endif; ?>
-</section>
+  </section>
+</div>
 
-<section class="card" aria-labelledby="h-lib">
+<section class="card library-strip" aria-labelledby="h-lib">
   <h2 id="h-lib">Reference library</h2>
-  <p><?= e($d['library']['summary']) ?></p>
+  <ul class="strip">
+    <li><a href="<?= e($lib['chordHref']) ?>"><strong class="num"><?= e($lib['chordTypes']) ?></strong> <?= $lib['chordTypes'] === 1 ? 'chord type' : 'chord types' ?></a></li>
+    <li><a href="<?= e($lib['scaleHref']) ?>"><strong class="num"><?= e($lib['scaleTypes']) ?></strong> <?= $lib['scaleTypes'] === 1 ? 'scale or mode' : 'scales and modes' ?></a></li>
+    <li><a href="<?= e($lib['progressionHref']) ?>"><strong class="num"><?= e($lib['progressions']) ?></strong> <?= $lib['progressions'] === 1 ? 'progression' : 'progressions' ?></a></li>
+    <li><span><strong class="num"><?= e($lib['tunings']) ?></strong> <?= $lib['tunings'] === 1 ? 'built-in tuning' : 'built-in tunings' ?></span></li>
+  </ul>
 </section>

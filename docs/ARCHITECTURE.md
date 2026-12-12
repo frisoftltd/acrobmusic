@@ -112,6 +112,29 @@ The dashboard (`GET /dashboard`, module `src/Modules/Dashboard`) is read-only: i
 
 Each panel shows real query results or an honest empty state that names the build step that will fill it. "Today" and the streak use the user's time zone; the database session runs in UTC.
 
+The page is a dark "night stage" design: a hero with three stat tiles over a decorative CSS fretboard, a "next up in your top pillar" card, and one card per pillar with an SVG mastery ring (sum of levels divided by four times the skill count) and the level bar. Bars and rings are inline SVG with attributes, because the Content-Security-Policy forbids inline styles. Colours are CSS custom properties in `public/assets/css/app.css`; `CssContrastTest` parses that file and fails if a text/background pair drops below WCAG AA.
+
+### Pillar and skill pages (module `src/Modules/Library`)
+
+Both need a signed-in user and answer an unknown code with a styled 404.
+
+- `GET /pillars/{code}`: the pillar's skills grouped by kind in a fixed order (improvisation, technique, chord, arpeggio, progression, scale, mode, fretboard, ear, style), each group with an anchor (`#chord`) and each skill showing its level, linking to its page.
+- `GET /skills/{code}`: breadcrumb back to the pillar, the user's level, the mastery ladder with the current level marked, the lessons that teach or practise the skill, and a detail block by kind: chord or arpeggio (formula as tone chips with semitones and role, scales that fit), scale or mode (formula, step pattern, related modes, chords that fit), progression (a timeline of Roman numerals sized by beats), otherwise a concept note.
+- Skill codes can contain `#` (`chord-7#5`), so links use `rawurlencode`; the router decodes the path.
+- `LibraryRepository` (PDO implementation `PdoLibraryRepository`) holds the queries; `LibraryService` builds the page models. Both pages are read-only.
+
+### Theory helpers (`src/Theory`)
+
+Pure functions, no database, all unit-tested (and checked against every formula in the seed):
+
+- `Interval`: parse a token, semitones (major-scale value, plus 12 for degrees 8 to 13, plus the accidental) and its name ("minor 3rd", "perfect 11th").
+- `Formula`: parse a formula into tokens and describe each (semitones, role, name).
+- `ToneRole`: root, third, fifth, seventh or extension for a degree.
+- `StepPattern`: gaps between scale tones and their names (H, W, W+H, or "n st"); throws unless the gaps are positive and sum to 12.
+- `Roman`: Roman numeral for a degree and chord quality; lowercase when the chord has a b3 and no 3.
+
+`php bin/check-dashboard.php <email>` runs the dashboard queries, builds every pillar page and every skill page against the real database, and prints one sample per kind with its derived Roman numerals and step patterns.
+
 ## Build order
 
 1. Architecture  2. Database schema  3. Dashboard  4. Interactive fretboard  5. Chord and scale visualization  6. Lesson engine  7. Practice tracking  8. AI tutor  9. Full test pass of musical calculations

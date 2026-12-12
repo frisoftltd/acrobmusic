@@ -9,14 +9,22 @@ use DateTimeImmutable;
 use DateTimeZone;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FakeDashboardRepository;
+use Tests\Support\FakeLibraryRepository;
 
 final class DashboardServiceTest extends TestCase
 {
+    private FakeLibraryRepository $library;
+
+    protected function setUp(): void
+    {
+        $this->library = new FakeLibraryRepository();
+    }
+
     private const USER = ['id' => 7, 'display_name' => 'Alex', 'timezone' => 'Africa/Kigali'];
 
     private function build(FakeDashboardRepository $repo, array $user = self::USER, string $now = '2026-12-11 10:00:00'): array
     {
-        return (new DashboardService($repo))->build($user, new DateTimeImmutable($now, new DateTimeZone('UTC')));
+        return (new DashboardService($repo, $this->library))->build($user, new DateTimeImmutable($now, new DateTimeZone('UTC')));
     }
 
     public function testEveryEmptyStateAppearsWithAnEmptyRepository(): void
@@ -213,5 +221,152 @@ final class DashboardServiceTest extends TestCase
             '1 chord type, 1 scale or mode, 1 progression, 1 built-in tuning.',
             $this->build($repo)['library']['summary']
         );
+    }
+
+    /** @param array<int,array{id:int,code:string,name:string,priority:int}> $pillars */
+    private function nextUpSetup(array $pillars, array $skills, array $levels): FakeDashboardRepository
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->pillars = $pillars;
+        $this->library->pillars = $pillars;
+        $this->library->skills = $skills;
+        $this->library->levels = $levels;
+        // The dashboard repository reports how many skills each pillar has at each level.
+        $byPillar = [];
+        foreach ($skills as $sk) {
+            $lvl = $levels[$sk['code']] ?? 0;
+            $byPillar[$sk['pillar_id']][$lvl] = ($byPillar[$sk['pillar_id']][$lvl] ?? 0) + 1;
+        }
+        foreach ($byPillar as $pid => $counts) {
+            foreach ($counts as $lvl => $n) {
+                $repo->skillLevelCounts[] = ['pillar_id' => $pid, 'level' => $lvl, 'n' => $n];
+            }
+        }
+        return $repo;
+    }
+
+    private function sk(int $id, string $code, int $pillar, int $sort, string $kind = 'improvisation'): array
+    {
+        return ['id' => $id, 'code' => $code, 'name' => 'Skill ' . $code, 'kind' => $kind, 'pillar_id' => $pillar, 'sort_order' => $sort];
+    }
+
+    private const TOP = ['id' => 2, 'code' => 'soloing', 'name' => 'Soloing', 'priority' => 1];
+    private const SECOND = ['id' => 1, 'code' => 'harmony', 'name' => 'Harmony', 'priority' => 2];
+
+    public function testNextUpIsTheFirstSkillByOrderBelowProficientInTheTopPillar(): void
+    {
+        $repo = $this->nextUpSetup(
+            [self::SECOND, self::TOP],
+            [$this->sk(1, 'c', 2, 30), $this->sk(2, 'a', 2, 10), $this->sk(3, 'b', 2, 20), $this->sk(4, 'h', 1, 1)],
+            ['a' => 4, 'b' => 3, 'c' => 1]
+        );
+        $n = $this->build($repo)['nextUp'];
+
+        $this->assertSame('Next up in your top pillar', $n['heading']);
+        $this->assertSame('Skill c', $n['skill']['name']);
+        $this->assertSame('/skills/c', $n['skill']['href']);
+        $this->assertSame('Introduced', $n['skill']['levelLabel']);
+        $this->assertSame('Practising', $n['skill']['nextLabel']);
+        $this->assertSame('3 or more practice items on 2 or more different days.', $n['skill']['nextRule']);
+        $this->assertSame('Soloing', $n['pillarName']);
+        $this->assertNull($n['message']);
+    }
+
+    public function testNextUpForANotStartedSkillShowsTheIntroducedRule(): void
+    {
+        $repo = $this->nextUpSetup([self::TOP], [$this->sk(1, 'a', 2, 10)], []);
+        $n = $this->build($repo)['nextUp'];
+        $this->assertSame('Not started', $n['skill']['levelLabel']);
+        $this->assertSame('Introduced', $n['skill']['nextLabel']);
+        $this->assertSame('Complete a lesson for the skill, with its self-assessment.', $n['skill']['nextRule']);
+    }
+
+    public function testNextUpLinkEncodesCodesWithAHash(): void
+    {
+        $repo = $this->nextUpSetup([self::SECOND], [$this->sk(1, 'chord-7#5', 1, 10, 'chord')], []);
+        $this->assertSame('/skills/chord-7%235', $this->build($repo)['nextUp']['skill']['href']);
+    }
+
+    public function testNextUpSaysSoWhenEverySkillIsProficientOrAbove(): void
+    {
+        $repo = $this->nextUpSetup(
+            [self::TOP, self::SECOND],
+            [$this->sk(1, 'a', 2, 10), $this->sk(2, 'b', 2, 20), $this->sk(3, 'h', 1, 1)],
+            ['a' => 3, 'b' => 4]
+        );
+        $n = $this->build($repo)['nextUp'];
+        $this->assertNull($n['skill']);
+        $this->assertSame('Every skill in Soloing is at Proficient or above.', $n['message']);
+    }
+
+    public function testNextUpSkipsATopPillarThatHasNoSkills(): void
+    {
+        $repo = $this->nextUpSetup([self::TOP, self::SECOND], [$this->sk(1, 'h', 1, 5, 'chord')], []);
+        $n = $this->build($repo)['nextUp'];
+        $this->assertSame('Harmony', $n['pillarName']);
+        $this->assertSame('Skill h', $n['skill']['name']);
+    }
+
+    public function testNextUpWithNoSkillsAnywhere(): void
+    {
+        $repo = $this->nextUpSetup([self::TOP, self::SECOND], [], []);
+        $n = $this->build($repo)['nextUp'];
+        $this->assertNull($n['skill']);
+        $this->assertSame('No skills are defined yet.', $n['message']);
+    }
+
+    public function testNextUpBreaksSortOrderTiesByKindOrderThenCode(): void
+    {
+        $repo = $this->nextUpSetup(
+            [self::SECOND],
+            [$this->sk(1, 'chord-x', 1, 10, 'chord'), $this->sk(2, 'solo-x', 1, 10, 'improvisation'), $this->sk(3, 'arp-x', 1, 10, 'arpeggio')],
+            []
+        );
+        $this->assertSame('solo-x', basename($this->build($repo)['nextUp']['skill']['href']));
+    }
+
+    public function testHeroStatsTotalAcrossAllPillars(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->pillars = [self::TOP, self::SECOND];
+        $repo->skillLevelCounts = [
+            ['pillar_id' => 2, 'level' => 0, 'n' => 4], ['pillar_id' => 2, 'level' => 3, 'n' => 1],
+            ['pillar_id' => 1, 'level' => 4, 'n' => 2], ['pillar_id' => 1, 'level' => 1, 'n' => 3],
+        ];
+        $repo->practiceDays = ['2026-12-11', '2026-12-10'];
+        $repo->totals = ['sessions' => 2, 'minutes' => 75];
+        $stats = $this->build($repo)['stats'];
+        $this->assertSame(3, $stats['proficient']);
+        $this->assertSame(10, $stats['skillsTotal']);
+        $this->assertSame(75, $stats['minutes7']);
+        $this->assertSame(2, $stats['streak']);
+    }
+
+    public function testHeroStatsAreHonestZerosWhenThereIsNothing(): void
+    {
+        $stats = $this->build(new FakeDashboardRepository())['stats'];
+        $this->assertSame(['streak' => 0, 'minutes7' => 0, 'proficient' => 0, 'skillsTotal' => 0], $stats);
+    }
+
+    public function testPillarCardsCarryLinkPriorityAndRing(): void
+    {
+        $repo = new FakeDashboardRepository();
+        $repo->pillars = [self::SECOND, self::TOP, ['id' => 6, 'code' => 'scales_modes', 'name' => 'Scales', 'priority' => 3]];
+        $repo->skillLevelCounts = [['pillar_id' => 2, 'level' => 2, 'n' => 2], ['pillar_id' => 6, 'level' => 4, 'n' => 1]];
+        $p = $this->build($repo)['pillars'];
+
+        $this->assertSame(['soloing', 'harmony', 'scales_modes'], array_column($p, 'code'));
+        $this->assertSame(['/pillars/soloing', '/pillars/harmony', '/pillars/scales_modes'], array_column($p, 'href'));
+        $this->assertSame([1, 2, 3], array_column($p, 'priority'));
+        $this->assertSame([50, 0, 100], array_column($p, 'ringPercent'), 'a pillar with no skills has a ring of 0, not a division by zero');
+    }
+
+    public function testLibraryLinksPointAtTheRightGroupsAndTuningsHaveNone(): void
+    {
+        $lib = $this->build(new FakeDashboardRepository())['library'];
+        $this->assertSame('/pillars/harmony#chord', $lib['chordHref']);
+        $this->assertSame('/pillars/scales_modes#scale', $lib['scaleHref']);
+        $this->assertSame('/pillars/harmony#progression', $lib['progressionHref']);
+        $this->assertArrayNotHasKey('tuningHref', $lib);
     }
 }

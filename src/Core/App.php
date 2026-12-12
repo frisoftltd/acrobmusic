@@ -16,7 +16,7 @@ final class App
     /** @var Module[] */
     private array $modules = [];
 
-    /** @param class-string<Module>[] $moduleClasses */
+    /** @param array<int,class-string<Module>|Module> $moduleClasses module class names, or ready-made instances (used by tests) */
     public function __construct(
         private readonly Config $config,
         private readonly Services $services,
@@ -31,7 +31,7 @@ final class App
 
         $nav = [];
         foreach ($moduleClasses as $class) {
-            $module = new $class();
+            $module = $class instanceof Module ? $class : new $class();
             $module->register($this->router, $services);
             $this->modules[] = $module;
             $entry = $module->nav();

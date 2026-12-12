@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use RuntimeException;
+
+/** Reads reference rows straight out of database/seed_reference.sql (no database needed). */
+final class SeedReader
+{
+    private static ?string $sql = null;
+
+    private static function sql(): string
+    {
+        return self::$sql ??= (string) file_get_contents(dirname(__DIR__, 3) . '/database/seed_reference.sql');
+    }
+
+    private static function block(string $from, string $to): string
+    {
+        $sql = self::sql();
+        $a = strpos($sql, $from);
+        $b = strpos($sql, $to, (int) $a);
+        if ($a === false || $b === false) {
+            throw new RuntimeException("Seed block {$from} not found");
+        }
+        return substr($sql, $a, $b - $a);
+    }
+
+    /** @return array<string,array{id:int,code:string,name:string,symbol:string,family:string,formula:string,essential:string}> keyed by code */
+    public static function chordTypes(): array
+    {
+        $block = self::block('INSERT INTO chord_types', 'INSERT INTO scale_types');
+        preg_match_all(
+            "/^\s*\(\s*(\d+),\s*'([^']*)',\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)',\s*'([a-z]+)',\s*'([^']*)',\s*'([^']*)',/m",
+            $block,
+            $m,
+            PREG_SET_ORDER
+        );
+        $out = [];
+        foreach ($m as $r) {
+            $out[$r[2]] = [
+                'id' => (int) $r[1], 'code' => $r[2], 'name' => str_replace("''", "'", $r[3]),
+                'symbol' => $r[4], 'family' => $r[5], 'formula' => $r[6], 'essential' => $r[7],
+            ];
+        }
+        return $out;
+    }
+
+    /** @return array<string,array{id:int,code:string,name:string,family:string,formula:string,parent:?int,modeDegree:?int,isMode:bool}> keyed by code */
+    public static function scaleTypes(): array
+    {
+        $block = self::block('INSERT INTO scale_types', 'INSERT INTO chord_scale_options');
+        preg_match_all(
+            "/^\s*\(\s*(\d+),\s*'([^']*)',\s*'((?:[^']|'')*)',\s*'([a-z_]+)',\s*'([^']*)',\s*(NULL|\d+),\s*(NULL|\d+),\s*(\d)/m",
+            $block,
+            $m,
+            PREG_SET_ORDER
+        );
+        $out = [];
+        foreach ($m as $r) {
+            $out[$r[2]] = [
+                'id' => (int) $r[1], 'code' => $r[2], 'name' => str_replace("''", "'", $r[3]),
+                'family' => $r[4], 'formula' => $r[5],
+                'parent' => $r[6] === 'NULL' ? null : (int) $r[6],
+                'modeDegree' => $r[7] === 'NULL' ? null : (int) $r[7], 'isMode' => $r[8] === '1',
+            ];
+        }
+        return $out;
+    }
+
+    /** @return array<string,array{code:string,name:string,steps:array<int,array{deg:string,q:string,beats:int}>}> keyed by code */
+    public static function progressions(): array
+    {
+        $block = self::block('INSERT INTO progressions', 'INSERT INTO pillars');
+        preg_match_all(
+            "/\(\s*'([a-z0-9-]+)',\s*'((?:[^']|'')*)',\s*'[a-z]+',\s*'[a-z_]+',\s*'(\[.*?\])'/s",
+            $block,
+            $m,
+            PREG_SET_ORDER
+        );
+        $out = [];
+        foreach ($m as $r) {
+            $out[$r[1]] = [
+                'code' => $r[1],
+                'name' => str_replace("''", "'", $r[2]),
+                'steps' => json_decode($r[3], true, 512, JSON_THROW_ON_ERROR),
+            ];
+        }
+        return $out;
+    }
+}

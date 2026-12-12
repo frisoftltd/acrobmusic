@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Read-only check: runs every dashboard query for one user against the real database.
+ * Read-only check: runs every dashboard query, the query behind every pillar page and the
+ * queries behind the skill pages (one sample per kind printed, every skill built) for one user
+ * against the real database.
  * Usage: php bin/check-dashboard.php <email>
  * Exit code 0 when every query ran, 1 with the SQL error otherwise.
  */
@@ -18,6 +20,8 @@ use App\Core\Config;
 use App\Core\Db;
 use App\Modules\Dashboard\DashboardService;
 use App\Modules\Dashboard\PdoDashboardRepository;
+use App\Modules\Library\LibraryService;
+use App\Modules\Library\PdoLibraryRepository;
 
 $email = strtolower(trim($argv[1] ?? ''));
 if ($email === '') {
@@ -84,8 +88,51 @@ try {
     $report('referenceCounts', "{$c['chord_types']} chord types, {$c['scale_types']} scales, {$c['progressions']} progressions, {$c['tunings']} tunings");
 
     // Finally build the whole page model, so the service code is exercised too.
-    $model = (new DashboardService($repo))->build($user, $now);
+    $library = new PdoLibraryRepository($db);
+    $model = (new DashboardService($repo, $library))->build($user, $now);
     $report('DashboardService::build', count($model['pillars']) . ' pillars in the view model');
+
+    // Pillar pages: every pillar.
+    $service = new LibraryService($library);
+    foreach ($repo->pillars() as $p) {
+        $page = $service->pillarPage($uid, (string) $p['code']);
+        if ($page === null) {
+            throw new RuntimeException("Pillar page for {$p['code']} returned nothing");
+        }
+        $groups = [];
+        foreach ($page['groups'] as $g) {
+            $groups[] = $g['kind'] . ' ' . count($g['skills']);
+        }
+        $report('pillarPage ' . $p['code'], $page['skillTotal'] . ' skills; ' . ($groups === [] ? 'no groups' : implode(', ', $groups)));
+    }
+
+    // Skill pages: build every skill, so one bad row (for example a progression with an odd
+    // beat count) shows up here and not in the browser; print one sample per kind.
+    $skills = $db->pdo()->query('SELECT code, kind FROM skills ORDER BY kind, sort_order, code')->fetchAll();
+    $samples = [];
+    $built = 0;
+    foreach ($skills as $sk) {
+        $page = $service->skillPage($uid, (string) $sk['code']);
+        if ($page === null) {
+            throw new RuntimeException("Skill page for {$sk['code']} returned nothing");
+        }
+        $built++;
+        $kind = (string) $sk['kind'];
+        if (isset($samples[$kind])) {
+            continue;
+        }
+        $d = $page['detail'];
+        $extra = match ($d['type']) {
+            'chord' => count($d['chips'] ?? []) . ' tones, ' . count($d['scales'] ?? []) . ' scales that fit',
+            'scale' => 'steps ' . implode(' ', (array) $d['steps']) . '; ' . count($d['modes']) . ' related modes; '
+                . count($d['chords']) . ' chords that fit',
+            'progression' => 'numerals ' . implode(' ', array_column($d['timeline'], 'roman')) . '; ' . $d['length'],
+            default => 'concept page',
+        };
+        $samples[$kind] = true;
+        $report('skillPage ' . $sk['code'], $kind . ': ' . $extra . '; ' . count($page['lessons']) . ' lessons');
+    }
+    $report('skillPage (all)', "{$built} skill pages built without error");
 
     fwrite(STDOUT, "All {$n} checks passed for {$email}.\n");
     exit(0);
