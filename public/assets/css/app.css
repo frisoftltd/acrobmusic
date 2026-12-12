@@ -132,6 +132,8 @@ main { max-width: 68rem; margin: 0 auto; padding: var(--gap); }
 .hero-inner { position: relative; z-index: 1; padding: 1.4rem 1.2rem 1.2rem; }
 .hero h1 { margin-bottom: 1rem; }
 .hero-note { color: var(--muted); margin: 1rem 0 0; font-style: italic; }
+.hero-cta { margin: 1rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .9rem; }
+.hero-cta .button { min-height: 2.75rem; display: inline-flex; align-items: center; text-decoration: none; }
 
 /* Six strings, fret lines, inlays at 3, 5, 7, 9 and a double dot at 12. Purely decorative. */
 .fretmotif {

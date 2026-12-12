@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Progress;
 
-/** Skill levels from docs/ARCHITECTURE.md. Pages only read them; MasteryService (build step 7) will change them. */
+/** Skill levels from docs/ARCHITECTURE.md. Lessons lift skills to Introduced and practice logs to Practising (MasteryRules); assessments do the rest. */
 enum MasteryLevel: int
 {
     case NotStarted = 0;

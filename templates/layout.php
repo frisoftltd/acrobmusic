@@ -1,6 +1,7 @@
 <?php
-/** @var string $title @var string $content @var ?array $user @var array $nav @var string $currentPath @var string $csrfField @var string[] $scripts (optional) module scripts under public/ */
+/** @var string $title @var string $content @var ?array $user @var array $nav @var string $currentPath @var string $csrfField @var string[] $scripts (optional) module scripts under public/ @var string[] $styles (optional) extra stylesheets under public/ */
 $scripts ??= [];
+$styles ??= [];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -11,6 +12,9 @@ $scripts ??= [];
   <meta name="theme-color" content="#17120f">
   <title><?= e($title) ?> · Guitar Mastery</title>
   <link rel="stylesheet" href="<?= e(asset('/assets/css/app.css')) ?>">
+<?php foreach ($styles as $href): ?>
+  <link rel="stylesheet" href="<?= e(asset($href)) ?>">
+<?php endforeach; ?>
 <?php foreach ($scripts as $src): ?>
   <script type="module" src="<?= e(asset($src)) ?>"></script>
 <?php endforeach; ?>

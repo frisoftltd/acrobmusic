@@ -124,7 +124,7 @@ $sel = $f['selected'];
       <button type="button" class="button" id="fb-drill-stop">Stop</button>
     </p>
     <p class="muted small" id="fb-drill-score"></p>
-    <p class="muted small">Drill results are not saved yet. Practice tracking (build step 7) will log them.</p>
+    <p class="muted small">Drill scores are not saved on this page. When a practice session gives you this drill, type your accuracy into its log.</p>
   </div>
 </section>
 

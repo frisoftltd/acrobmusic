@@ -27,6 +27,7 @@ $lib = $d['library'];
 <?php if ($practice['emptyMessage'] !== null): ?>
     <p class="hero-note"><?= e($practice['emptyMessage']) ?></p>
 <?php endif; ?>
+    <p class="hero-cta"><a class="button" href="/practice"><?= $practice['hasPlan'] ? 'Today\'s practice' : 'Plan my practice' ?></a><?= $practice['streakByPlan'] ? ' <span class="muted small">The streak counts your planned practice days.</span>' : '' ?></p>
   </div>
 </section>
 

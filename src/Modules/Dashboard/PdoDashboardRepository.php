@@ -85,6 +85,12 @@ final class PdoDashboardRepository implements DashboardRepository
         return array_map(static fn (array $r): string => (string) $r['session_date'], $rows);
     }
 
+    public function practicePlan(int $userId): ?array
+    {
+        $r = $this->rows('SELECT days_mask, created_at FROM practice_plans WHERE user_id = :uid', ['uid' => $userId])[0] ?? null;
+        return $r === null ? null : ['days_mask' => (int) $r['days_mask'], 'created_at' => (string) $r['created_at']];
+    }
+
     public function practiceTotals(int $userId, string $from, string $to): array
     {
         $rows = $this->rows(

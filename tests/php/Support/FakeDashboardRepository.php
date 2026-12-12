@@ -15,6 +15,8 @@ final class FakeDashboardRepository implements DashboardRepository
     public array $completed = [];
     public array $inProgress = [];
     public array $practiceDays = [];
+    /** @var array{days_mask:int,created_at:string}|null */
+    public ?array $plan = null;
     public array $totals = ['sessions' => 0, 'minutes' => 0];
     public array $reviews = [];
     public array $assessments = [];
@@ -53,6 +55,11 @@ final class FakeDashboardRepository implements DashboardRepository
     {
         $this->args['since'] = $since;
         return $this->practiceDays;
+    }
+
+    public function practicePlan(int $userId): ?array
+    {
+        return $this->plan;
     }
 
     public function practiceTotals(int $userId, string $from, string $to): array

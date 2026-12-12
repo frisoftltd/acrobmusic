@@ -34,7 +34,7 @@ final class DashboardServiceTest extends TestCase
         $d = $this->build($repo);
 
         $this->assertSame(
-            'No practice logged yet. Practice sessions arrive with practice tracking (build step 7).',
+            'No practice logged yet. Choose your practice days on the Practice page to get a daily plan.',
             $d['practice']['emptyMessage']
         );
         $this->assertSame('No skills defined for this pillar yet.', $d['pillars'][0]['skillsMessage']);

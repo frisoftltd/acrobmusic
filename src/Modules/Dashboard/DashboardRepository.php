@@ -25,6 +25,13 @@ interface DashboardRepository
     /** @return string[] Y-m-d dates with a done session, newest first, from $since on */
     public function practiceDays(int $userId, string $since): array;
 
+    /**
+     * The weekly practice plan (build step 7), or null before one is chosen.
+     *
+     * @return array{days_mask:int,created_at:string}|null created_at in UTC
+     */
+    public function practicePlan(int $userId): ?array;
+
     /** @return array{sessions:int,minutes:int} */
     public function practiceTotals(int $userId, string $from, string $to): array;
 

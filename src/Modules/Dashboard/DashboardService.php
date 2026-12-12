@@ -6,6 +6,7 @@ namespace App\Modules\Dashboard;
 
 use App\Modules\Library\LibraryRepository;
 use App\Modules\Library\LibraryService;
+use App\Modules\Practice\PlanStreak;
 use App\Modules\Progress\MasteryLevel;
 use App\Modules\Progress\MasteryStats;
 use DateTimeImmutable;
@@ -49,7 +50,7 @@ final class DashboardService
 
         $published = $this->countMap($this->repo->publishedLessonsPerPillar());
         $anyPublished = array_sum($published) > 0;
-        $practice = $this->practice($uid, $today);
+        $practice = $this->practice($uid, $today, $tz);
         $pillars = $this->pillars($uid, $published);
 
         return [
@@ -101,20 +102,35 @@ final class DashboardService
     }
 
     /** @return array<string,mixed> */
-    private function practice(int $uid, string $today): array
+    private function practice(int $uid, string $today, DateTimeZone $tz): array
     {
+        $plan = $this->repo->practicePlan($uid);
         $since = (new DateTimeImmutable($today, new DateTimeZone('UTC')))->modify('-400 days')->format('Y-m-d');
         $from = (new DateTimeImmutable($today, new DateTimeZone('UTC')))->modify('-6 days')->format('Y-m-d');
         // Days outside the 400-day window are not read, so "no practice" means none in that window.
         $days = $this->repo->practiceDays($uid, $since);
         $totals = $this->repo->practiceTotals($uid, $from, $today);
         $none = $days === [] && $totals['sessions'] === 0;
+        // With a plan the streak counts planned practice days, so rest days do not break it.
+        $streak = $plan === null
+            ? Streak::current($days, $today)
+            : PlanStreak::current(
+                $days,
+                (int) $plan['days_mask'],
+                $today,
+                400,
+                (new DateTimeImmutable($plan['created_at'], new DateTimeZone('UTC')))->setTimezone($tz)->format('Y-m-d')
+            );
         return [
             'empty' => $none,
             'emptyMessage' => $none
-                ? 'No practice logged yet. Practice sessions arrive with practice tracking (build step 7).'
+                ? ($plan === null
+                    ? 'No practice logged yet. Choose your practice days on the Practice page to get a daily plan.'
+                    : 'No practice logged yet. Today\'s plan is on the Practice page.')
                 : null,
-            'streak' => Streak::current($days, $today),
+            'hasPlan' => $plan !== null,
+            'streakByPlan' => $plan !== null,
+            'streak' => $streak,
             'sessions7' => $totals['sessions'],
             'minutes7' => $totals['minutes'],
         ];
