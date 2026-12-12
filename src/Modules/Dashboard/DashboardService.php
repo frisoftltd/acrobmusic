@@ -160,7 +160,7 @@ final class DashboardService
                 'lessonsPublished' => $pub,
                 'lessonsCompleted' => $completed[$id] ?? 0,
                 'lessonsMessage' => $pub === 0
-                    ? 'No lessons published yet. Lessons arrive with the lesson engine (build step 6).'
+                    ? 'No lessons published for this pillar yet.'
                     : null,
             ];
         }
@@ -172,12 +172,16 @@ final class DashboardService
     {
         $items = [];
         foreach ($this->repo->lessonsInProgress($uid) as $r) {
-            $items[] = ['title' => (string) $r['title'], 'sectionsDone' => self::sectionsDone((int) $r['sections_done'])];
+            $items[] = [
+                'title' => (string) $r['title'],
+                'href' => isset($r['slug']) ? '/lessons/' . rawurlencode((string) $r['slug']) : null,
+                'sectionsDone' => self::sectionsDone((int) $r['sections_done']),
+            ];
         }
         return [
             'items' => $items,
             'emptyMessage' => $items !== [] ? null
-                : ($anyPublished ? 'No lesson in progress.' : 'No lessons published yet (build step 6).'),
+                : ($anyPublished ? 'No lesson in progress.' : 'No lessons published yet.'),
         ];
     }
 

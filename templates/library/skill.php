@@ -157,7 +157,7 @@ $d = $k['detail'];
   <ul class="rows">
 <?php foreach ($k['lessons'] as $l): ?>
     <li>
-      <span><?= e($l['title']) ?><?php if ($l['summary'] !== null): ?><br><span class="muted small"><?= e($l['summary']) ?></span><?php endif; ?></span>
+      <span><?php if ($l['href'] !== null): ?><a href="<?= e($l['href']) ?>"><?= e($l['title']) ?></a><?php else: ?><?= e($l['title']) ?><?php endif; ?><?php if ($l['summary'] !== null): ?><br><span class="muted small"><?= e($l['summary']) ?></span><?php endif; ?></span>
       <span class="muted"><?= e($l['role']) ?></span>
     </li>
 <?php endforeach; ?>

@@ -62,7 +62,7 @@ $lib = $d['library'];
         <span class="muted small"><?= e($p['proficientPlus']) ?> at Proficient or above</span>
 <?php endif; ?>
 <?php if ($p['lessonsMessage'] !== null): ?>
-        <span class="muted small">No lessons published yet (build step 6).</span>
+        <span class="muted small">No lessons published for this pillar yet.</span>
 <?php else: ?>
         <span class="muted small"><?= e($p['lessonsCompleted']) ?> of <?= e($p['lessonsPublished']) ?> lessons completed</span>
 <?php endif; ?>
@@ -81,7 +81,7 @@ $lib = $d['library'];
 <?php else: ?>
     <ul class="rows">
 <?php foreach ($d['continue']['items'] as $i): ?>
-      <li><span><?= e($i['title']) ?></span><span class="muted"><?= e($i['sectionsDone']) ?> of 8 sections done</span></li>
+      <li><span><?php if ($i['href'] !== null): ?><a href="<?= e($i['href']) ?>"><?= e($i['title']) ?></a><?php else: ?><?= e($i['title']) ?><?php endif; ?></span><span class="muted"><?= e($i['sectionsDone']) ?> of 8 sections done</span></li>
 <?php endforeach; ?>
     </ul>
 <?php endif; ?>

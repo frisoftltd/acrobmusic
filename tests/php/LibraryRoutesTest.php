@@ -114,7 +114,7 @@ final class LibraryRoutesTest extends TestCase
         $this->session->set('uid', 7);
         $res = $this->get($this->app(), '/pillars/styles');
         $this->assertSame(200, $res->status);
-        $this->assertStringContainsString('No skills are defined for this pillar yet. Style tracks arrive with the lesson engine (build step 6).', $res->body);
+        $this->assertStringContainsString('No skills are defined for this pillar yet. Style skills arrive with the style tracks.', $res->body);
         $this->assertStringContainsString('aria-label="Mastery 0 percent"', $res->body);
     }
 
@@ -141,7 +141,7 @@ final class LibraryRoutesTest extends TestCase
         $concept = $this->get($app, '/skills/solo-phrasing');
         $this->assertStringContainsString('arrive with the lesson engine and practice tracking (build steps 6 and 7)', $concept->body);
         $this->assertStringContainsString('Mastery ladder', $concept->body);
-        $this->assertStringContainsString('No lessons teach this skill yet. Lessons arrive with the lesson engine (build step 6).', $concept->body);
+        $this->assertStringContainsString('No published lesson teaches this skill yet.', $concept->body);
         $this->assertStringContainsString('Self-ratings never lift a skill above level 2.', $concept->body);
     }
 

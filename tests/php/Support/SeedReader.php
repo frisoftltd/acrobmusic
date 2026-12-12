@@ -94,6 +94,38 @@ final class SeedReader
         return $out;
     }
 
+    /**
+     * Every skill code the seed creates, with its name and pillar code (chord-, arp-, scale-, prog- and the listed ones).
+     *
+     * @return array<string,array{code:string,name:string,pillar:string}>
+     */
+    public static function skills(): array
+    {
+        $out = [];
+        foreach (self::chordTypes() as $c) {
+            $out['chord-' . $c['code']] = ['code' => 'chord-' . $c['code'], 'name' => $c['name'] . ' chords', 'pillar' => 'harmony'];
+        }
+        preg_match("/FROM chord_types WHERE code IN \(([^)]*)\)/", self::sql(), $arp);
+        preg_match_all("/'([^']+)'/", $arp[1], $codes);
+        foreach ($codes[1] as $code) {
+            $out['arp-' . $code] = ['code' => 'arp-' . $code, 'name' => self::chordTypes()[$code]['name'] . ' arpeggio', 'pillar' => 'scales_modes'];
+        }
+        foreach (self::scaleTypes() as $sc) {
+            $out['scale-' . $sc['code']] = ['code' => 'scale-' . $sc['code'], 'name' => $sc['name'], 'pillar' => 'scales_modes'];
+        }
+        foreach (self::progressions() as $pr) {
+            $out['prog-' . $pr['code']] = ['code' => 'prog-' . $pr['code'], 'name' => $pr['name'], 'pillar' => 'harmony'];
+        }
+        $pillars = [1 => 'harmony', 2 => 'soloing', 3 => 'scales_modes', 4 => 'fretboard', 5 => 'styles', 6 => 'ear'];
+        $sql = self::sql();
+        $block = substr($sql, (int) strrpos($sql, 'INSERT INTO skills (pillar_id, kind, code, name, sort_order) VALUES'));
+        preg_match_all("/^\s*\((\d), '[a-z]+', '([a-z0-9-]+)',\s*'((?:[^']|'')*)', \d+\)/m", $block, $m, PREG_SET_ORDER);
+        foreach ($m as $r) {
+            $out[$r[2]] = ['code' => $r[2], 'name' => str_replace("''", "'", $r[3]), 'pillar' => $pillars[(int) $r[1]]];
+        }
+        return $out;
+    }
+
     /** @return array<string,array{id:int,code:string,name:string,strings:string,isStandard:bool}> keyed by code */
     public static function tunings(): array
     {

@@ -125,11 +125,20 @@ final class CssContrastTest extends TestCase
 
     public function testToneRoleColoursAreVisibleOnTheChipBackground(): void
     {
-        foreach (['root', 'third', 'fifth', 'seventh', 'sixth', 'extension', 'suspension', 'colour'] as $role) {
+        foreach (['root', 'third', 'fifth', 'seventh', 'sixth', 'extension', 'suspension', 'colour', 'chromatic'] as $role) {
             foreach (['surface', 'surface-2'] as $bg) {
                 $this->assertGreaterThanOrEqual(3.0, self::ratio(self::rgb('role-' . $role), self::rgb($bg)), "--role-{$role} on --{$bg}");
             }
         }
+    }
+
+    public function testTabIntervalLabelsAreReadableText(): void
+    {
+        // Lesson phrase tabs write each note's interval in its role colour, as small text on --surface-2.
+        foreach (['root', 'third', 'fifth', 'seventh', 'sixth', 'extension', 'suspension', 'colour', 'chromatic'] as $role) {
+            $this->assertGreaterThanOrEqual(4.5, self::ratio(self::rgb('role-' . $role), self::rgb('surface-2')), "tab label --role-{$role}");
+        }
+        $this->assertGreaterThanOrEqual(4.5, self::ratio(self::rgb('muted'), self::rgb('surface-2')), 'tab note names and counts');
     }
 
     public function testFormControlBordersAreVisible(): void
@@ -152,7 +161,7 @@ final class CssContrastTest extends TestCase
     public function testFretboardNoteLabelsAreReadable(): void
     {
         // Solid markers carry dark text on the role colour; rings and plain markers carry light text on dark fills.
-        foreach (['root', 'third', 'fifth', 'seventh', 'sixth', 'extension', 'suspension', 'colour'] as $role) {
+        foreach (['root', 'third', 'fifth', 'seventh', 'sixth', 'extension', 'suspension', 'colour', 'chromatic'] as $role) {
             $this->assertGreaterThanOrEqual(4.5, self::ratio(self::rgb('accent-text'), self::rgb('role-' . $role)), "label on --role-{$role}");
         }
         $this->assertGreaterThanOrEqual(4.5, self::ratio(self::rgb('accent-text'), self::rgb('accent')), 'label on a found note');
@@ -162,7 +171,7 @@ final class CssContrastTest extends TestCase
 
     public function testFretboardGraphicsStandOutFromTheWood(): void
     {
-        foreach (['root', 'third', 'fifth', 'seventh', 'sixth', 'extension', 'suspension', 'colour'] as $role) {
+        foreach (['root', 'third', 'fifth', 'seventh', 'sixth', 'extension', 'suspension', 'colour', 'chromatic'] as $role) {
             $this->assertGreaterThanOrEqual(3.0, self::ratio(self::rgb('role-' . $role), self::rgb('fb-wood')), "--role-{$role} on the wood");
         }
         foreach (['fb-fret', 'fb-string', 'fb-miss', 'accent', 'field'] as $name) {

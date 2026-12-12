@@ -39,10 +39,10 @@ final class DashboardServiceTest extends TestCase
         );
         $this->assertSame('No skills defined for this pillar yet.', $d['pillars'][0]['skillsMessage']);
         $this->assertSame(
-            'No lessons published yet. Lessons arrive with the lesson engine (build step 6).',
+            'No lessons published for this pillar yet.',
             $d['pillars'][0]['lessonsMessage']
         );
-        $this->assertSame('No lessons published yet (build step 6).', $d['continue']['emptyMessage']);
+        $this->assertSame('No lessons published yet.', $d['continue']['emptyMessage']);
         $this->assertSame(
             'No reviews due. Skills come up for review 30 days after they are mastered.',
             $d['reviews']['emptyMessage']

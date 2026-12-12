@@ -1,0 +1,16 @@
+[
+  {
+    "code": "soloing-foundations",
+    "pillar": "soloing",
+    "name": "Melodic soloing: foundations",
+    "description": "Make melodies, not scale runs: few notes, strong rhythm, phrases that breathe and answer each other.",
+    "order": 10
+  },
+  {
+    "code": "soloing-changes",
+    "pillar": "soloing",
+    "name": "Soloing over chord changes",
+    "description": "Hear and show the harmony in your lines: chord tones, guide tones and chromatic approaches.",
+    "order": 20
+  }
+]

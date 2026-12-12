@@ -173,6 +173,17 @@ Pages:
 - `/progressions` (module `src/Modules/Progressions`, nav "Progressions"): a curated progression in any of the 17 keys, spelled with Roman numerals (enharmonic key suggested when it needs fewer double accidentals), a chord shape per chord chosen to keep the hand near the chosen area ("Play around": open position, fret 5, fret 8), playback with tempo and loop, and "Chords in <key> <scale>" for major, Dorian, Mixolydian, natural, harmonic and melodic minor. Chord names link to the fretboard.
 - Skill pages: progressions link to "Play it in any key"; CAGED, pentatonic positions, scale positions, triad inversions and arpeggio positions skills link to the matching fretboard view.
 
+## Lesson engine (build step 6, module `src/Modules/Lessons`)
+
+Authoring guide: `content/README.md`. Tracks live in `content/tracks.json`; lessons are `content/<pillar>/*.md` (files starting with `_` and README.md are skipped).
+
+- `LessonFile` parses front matter (slug, title, track, level 1-6, minutes, order, summary, teaches, practises, requires, status) and the eight `##` sections in fixed order. Errors (unknown keys or sections, wrong order, broken widgets, unknown skills or tracks) stop the import of every file. A missing or empty section, a Fretboard section without a fretboard or chord widget, a Backing track section without a backing widget, fewer than 3 self-assessment checklist items, or `status: draft` make the lesson a draft.
+- `Markdown` renders a safe subset (escape first; headings, lists, quotes, tables, code, bold, italic, local or https links). A line `[[name key=value ...]]` is a widget.
+- `Widgets` checks each widget against the reference data (`Catalog`) and the theory engine: `fretboard` (chord or scale, optional position), `chord` (a verified voicing at a root), `phrase` (tab notes `S/F`, bends `b`, hammer/pull/slide, rests, durations in beats; every note must be in the scale or the current chord unless marked `*` as chromatic, and the beats must fill the chords), `backing` (a seeded progression in a key). Labels are interval tokens against the current chord root.
+- `LessonImporter` (`php bin/import-content.php [--dry-run] [--force]`) upserts tracks, lessons, sections, lesson_skills and prerequisites in one transaction; unchanged files are skipped; published lessons whose files disappear become drafts.
+- Pages: `/lessons` (published lessons by pillar priority and track), `/lessons/{slug}`. Each section can be marked done (`lesson_progress.sections_done` bitmask). The self-assessment needs every checklist item ticked, a 1-5 rating and sections 1-7 done; then the lesson is completed and each taught skill goes to at least level 1 (Introduced). Self-ratings never lift a skill further. `lesson-page.js` draws the widgets and plays phrases (count-in, optional chords) and looped backing tracks with Web Audio.
+- No schema change: the step uses the tables from step 2.
+
 ## Build order
 
 1. Architecture  2. Database schema  3. Dashboard  4. Interactive fretboard  5. Chord and scale visualization  6. Lesson engine  7. Practice tracking  8. AI tutor  9. Full test pass of musical calculations

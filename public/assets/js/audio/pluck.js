@@ -14,16 +14,20 @@ function context() {
   return ctx;
 }
 
-/** Plays one MIDI note, optionally delayed by `delay` seconds. */
-export function pluck(midi, delay = 0) {
+/**
+ * Plays one MIDI note, optionally delayed by `delay` seconds.
+ * Options: gain (default 0.3); bendFrom, a MIDI note the pitch starts on and bends up from.
+ */
+export function pluck(midi, delay = 0, opts = {}) {
   const ac = context();
   if (ac === null) return;
   const f = frequency(midi);
   const t = ac.currentTime + 0.01 + delay;
+  const gain = opts.gain ?? 0.3;
 
   const out = ac.createGain();
   out.gain.setValueAtTime(0.0001, t);
-  out.gain.exponentialRampToValueAtTime(0.3, t + 0.005);
+  out.gain.exponentialRampToValueAtTime(gain, t + 0.005);
   out.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
 
   const filter = ac.createBiquadFilter();
@@ -33,10 +37,18 @@ export function pluck(midi, delay = 0) {
 
   const body = ac.createOscillator();
   body.type = 'triangle';
-  body.frequency.value = f;
   const shimmer = ac.createOscillator();
   shimmer.type = 'sine';
-  shimmer.frequency.value = f * 2;
+  if (typeof opts.bendFrom === 'number') {
+    const f0 = frequency(opts.bendFrom);
+    body.frequency.setValueAtTime(f0, t);
+    body.frequency.linearRampToValueAtTime(f, t + 0.18);
+    shimmer.frequency.setValueAtTime(f0 * 2, t);
+    shimmer.frequency.linearRampToValueAtTime(f * 2, t + 0.18);
+  } else {
+    body.frequency.value = f;
+    shimmer.frequency.value = f * 2;
+  }
   const shimmerGain = ac.createGain();
   shimmerGain.gain.value = 0.25;
 
@@ -52,4 +64,21 @@ export function pluck(midi, delay = 0) {
 /** Plays a list of MIDI notes one after another. */
 export function playSequence(midis, gap = 0.28) {
   midis.forEach((m, i) => pluck(m, i * gap));
+}
+
+/** A short metronome click, optionally delayed; accented clicks are higher. */
+export function click(delay = 0, accent = false) {
+  const ac = context();
+  if (ac === null) return;
+  const t = ac.currentTime + 0.01 + delay;
+  const out = ac.createGain();
+  out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(accent ? 0.22 : 0.12, t + 0.002);
+  out.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  const o = ac.createOscillator();
+  o.type = 'square';
+  o.frequency.value = accent ? 1760 : 1320;
+  o.connect(out).connect(ac.destination);
+  o.start(t);
+  o.stop(t + 0.06);
 }

@@ -85,7 +85,7 @@ final class LibraryServiceTest extends TestCase
     {
         $page = $this->service($this->repo())->pillarPage(1, 'styles');
         $this->assertSame(
-            'No skills are defined for this pillar yet. Style tracks arrive with the lesson engine (build step 6).',
+            'No skills are defined for this pillar yet. Style skills arrive with the style tracks.',
             $page['emptyMessage']
         );
         $this->assertSame([], $page['groups']);

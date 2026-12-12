@@ -39,8 +39,8 @@ final class LibraryService
 
     public const BEATS_CLASSES = [2 => 'beats-2', 4 => 'beats-4', 8 => 'beats-8', 16 => 'beats-16'];
 
-    public const NO_SKILLS = 'No skills are defined for this pillar yet. Style tracks arrive with the lesson engine (build step 6).';
-    public const NO_LESSONS = 'No lessons teach this skill yet. Lessons arrive with the lesson engine (build step 6).';
+    public const NO_SKILLS = 'No skills are defined for this pillar yet. Style skills arrive with the style tracks.';
+    public const NO_LESSONS = 'No published lesson teaches this skill yet.';
     public const CONCEPT_NOTE = 'Exercises and assessments for this skill arrive with the lesson engine and practice tracking (build steps 6 and 7).';
 
     /** Concept skills that already have a tool on the fretboard page. */
@@ -151,6 +151,7 @@ final class LibraryService
 
         $lessons = array_map(static fn (array $l): array => [
             'title' => (string) $l['title'],
+            'href' => isset($l['slug']) ? '/lessons/' . rawurlencode((string) $l['slug']) : null,
             'summary' => $l['summary'] === null ? null : (string) $l['summary'],
             'role' => (string) $l['role'] === 'practises' ? 'Practises this skill' : 'Teaches this skill',
         ], $this->repo->lessonsForSkill((int) $skill['id']));

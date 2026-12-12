@@ -66,7 +66,7 @@ final class PdoDashboardRepository implements DashboardRepository
     public function lessonsInProgress(int $userId): array
     {
         return $this->rows(
-            "SELECT l.title, lp.sections_done, lp.first_opened_at
+            "SELECT l.slug, l.title, lp.sections_done, lp.first_opened_at
              FROM lesson_progress lp JOIN lessons l ON l.id = lp.lesson_id
              WHERE lp.user_id = :uid AND lp.status = 'in_progress' AND l.status = 'published'
              ORDER BY lp.first_opened_at DESC LIMIT 3",

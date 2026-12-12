@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Lessons;
+
+use App\Theory\Pitch;
+
+/**
+ * Draws a [[phrase]] as guitar tablature in SVG, on the server: chord names on top, the beat count
+ * (1 & 2 & ...), six string lines (string 1 on top), fret numbers spaced by their rhythm, and under
+ * each note its interval against the chord (coloured by role) and its note name. Each system holds
+ * two bars of 4/4 so it stays readable on a phone. No inline styles (CSP): colours come from classes.
+ */
+final class TabSvg
+{
+    public const BEAT = 46;
+    public const SYSTEM_BEATS = 8;
+    private const LEFT = 26;
+    private const PAD = 16;
+    private const TOP = 52;
+    private const GAP = 14;
+
+    /** @param array<string,mixed> $m phrase model from Widgets::build */
+    public static function render(array $m, string $label): string
+    {
+        $total = (float) $m['totalBeats'];
+        $out = '';
+        $systems = max(1, (int) ceil($total / self::SYSTEM_BEATS - 1e-9));
+        for ($s = 0; $s < $systems; $s++) {
+            $from = $s * self::SYSTEM_BEATS;
+            $span = min(self::SYSTEM_BEATS, $total - $from);
+            $out .= self::system($m, (float) $from, (float) $span, $label . ($systems > 1 ? ', line ' . ($s + 1) . ' of ' . $systems : ''));
+        }
+        return $out;
+    }
+
+    private static function x(float $beat, float $from): float
+    {
+        return self::LEFT + self::PAD + ($beat - $from) * self::BEAT;
+    }
+
+    private static function y(int $string): int
+    {
+        return self::TOP + ($string - 1) * self::GAP;
+    }
+
+    /** @param array<string,mixed> $m */
+    private static function system(array $m, float $from, float $span, string $label): string
+    {
+        $to = $from + $span;
+        $w = (int) ceil(self::LEFT + self::PAD + ceil($span) * self::BEAT + 4);
+        $bottom = self::y(6);
+        $h = $bottom + 44;
+        $f = static fn (float $v): string => rtrim(rtrim(number_format($v, 1, '.', ''), '0'), '.');
+        $svg = '<svg class="tab-svg" viewBox="0 0 ' . $w . ' ' . $h . '" width="' . $w . '" height="' . $h . '" role="img" aria-label="' . e($label) . '">';
+        $svg .= '<text class="tab-clef" x="4" y="' . (self::y(2) + 4) . '">T</text><text class="tab-clef" x="4" y="' . (self::y(3) + 9) . '">A</text><text class="tab-clef" x="4" y="' . (self::y(5) + 2) . '">B</text>';
+        for ($s = 1; $s <= 6; $s++) {
+            $svg .= '<line class="tab-line" x1="' . self::LEFT . '" x2="' . ($w - 2) . '" y1="' . self::y($s) . '" y2="' . self::y($s) . '" stroke-width="1"/>';
+        }
+        // Bar lines at every whole bar of 4/4, and at the end.
+        for ($b = (int) (ceil($from / 4) * 4); $b <= $to + 1e-9; $b += 4) {
+            $x = $b >= $to - 1e-9 ? $w - 2 : self::x((float) $b, $from) - self::PAD / 2;
+            if ($b > $from + 1e-9) {
+                $svg .= '<line class="tab-bar" x1="' . $f($x) . '" x2="' . $f($x) . '" y1="' . self::y(1) . '" y2="' . $bottom . '" stroke-width="1.5"/>';
+            }
+        }
+        // Beat count
+        for ($q = $from; $q < $to - 1e-9; $q += 0.5) {
+            $isBeat = abs($q - round($q)) < 1e-9;
+            $text = $isBeat ? (string) (((int) round($q)) % 4 + 1) : '&';
+            $svg .= '<text class="tab-count' . ($isBeat ? '' : ' off') . '" x="' . $f(self::x($q, $from)) . '" y="27" text-anchor="middle">' . $text . '</text>';
+        }
+        // Chord names
+        foreach ($m['chords'] as $c) {
+            if ($c['start'] >= $from - 1e-9 && $c['start'] < $to - 1e-9) {
+                $svg .= '<text class="tab-chord" x="' . $f(self::x((float) $c['start'], $from) - 6) . '" y="12">' . e($c['symbol']) . '</text>';
+            } elseif ($c['start'] < $from && $c['start'] + $c['beats'] > $from + 1e-9) {
+                $svg .= '<text class="tab-chord held" x="' . $f(self::LEFT + 2) . '" y="12">(' . e($c['symbol']) . ')</text>';
+            }
+        }
+        // Notes
+        $prev = null;
+        foreach ($m['events'] as $i => $e) {
+            if ($e['kind'] !== 'note') {
+                continue;
+            }
+            if ($e['start'] < $from - 1e-9 || $e['start'] >= $to - 1e-9) {
+                $prev = $e + ['i' => $i];
+                continue;
+            }
+            $x = self::x((float) $e['start'], $from);
+            $y = self::y((int) $e['string']);
+            $num = (string) $e['fret'] . ($e['bend'] !== null ? 'b' . $e['bend'] : '');
+            $svg .= '<g class="tab-note" data-i="' . $i . '">';
+            $svg .= '<rect class="tab-hit" x="' . $f($x - 12) . '" y="' . (self::y(1) - 8) . '" width="24" height="' . ($bottom - self::y(1) + 40) . '" rx="4"/>';
+            if ($e['tech'] !== null && $prev !== null && $prev['start'] >= $from - 1e-9) {
+                $px = self::x((float) $prev['start'], $from);
+                $mid = ($px + $x) / 2;
+                if ($e['tech'] === 's') {
+                    $svg .= '<line class="tab-slide" x1="' . $f($px + 7) . '" y1="' . ($y + ($e['fret'] > $prev['fret'] ? 3 : -3)) . '" x2="' . $f($x - 7) . '" y2="' . ($y + ($e['fret'] > $prev['fret'] ? -3 : 3)) . '" stroke-width="1.2"/>';
+                } else {
+                    $svg .= '<path class="tab-slur" d="M' . $f($px + 2) . ' ' . ($y - 7) . ' Q' . $f($mid) . ' ' . ($y - 12) . ' ' . $f($x - 2) . ' ' . ($y - 7) . '" stroke-width="1.2" fill="none"/>';
+                }
+                $svg .= '<text class="tab-tech" x="' . $f($mid) . '" y="' . ($y - 15) . '" text-anchor="middle">' . e($e['tech']) . '</text>';
+            }
+            $svg .= '<text class="tab-num" x="' . $f($x) . '" y="' . ($y + 4) . '" text-anchor="middle">' . e($num) . '</text>';
+            if ($e['vibrato']) {
+                $svg .= '<text class="tab-tech" x="' . $f($x + 4 + 4 * strlen($num)) . '" y="' . ($y + 4) . '">~</text>';
+            }
+            $svg .= '<text class="tab-tok role-' . e($e['role']) . '" x="' . $f($x) . '" y="' . ($bottom + 20) . '" text-anchor="middle">' . e(Pitch::display((string) $e['token'])) . '</text>';
+            $svg .= '<text class="tab-note-name" x="' . $f($x) . '" y="' . ($bottom + 35) . '" text-anchor="middle">' . e(Pitch::display((string) $e['note'])) . '</text>';
+            $svg .= '</g>';
+            $prev = $e + ['i' => $i];
+        }
+        return $svg . '</svg>';
+    }
+
+    /**
+     * The phrase in words, for screen readers and anyone who prefers text.
+     *
+     * @param array<string,mixed> $m
+     * @return string[]
+     */
+    public static function describe(array $m): array
+    {
+        $out = [];
+        $chordAt = static function (float $at) use ($m): ?string {
+            $name = null;
+            foreach ($m['chords'] as $c) {
+                if ($at >= $c['start'] - 1e-9) {
+                    $name = $c['symbol'];
+                }
+            }
+            return $name;
+        };
+        foreach ($m['events'] as $e) {
+            $len = self::length((float) $e['beats']);
+            if ($e['kind'] === 'rest') {
+                $out[] = "Rest, {$len}";
+                continue;
+            }
+            $tech = match ($e['tech']) {
+                'h' => 'hammer-on to ', 'p' => 'pull-off to ', 's' => 'slide to ', default => '',
+            };
+            $chord = $chordAt((float) $e['start']);
+            $fn = match ($e['fn']) {
+                'chord' => 'chord tone', 'scale' => 'scale tone', default => 'chromatic',
+            };
+            $out[] = ucfirst($tech) . Pitch::display((string) $e['note']) . ' (' . Pitch::display((string) $e['token']) . ($chord !== null ? ' of ' . $chord : '') . ", {$fn})"
+                . ", string {$e['string']} fret {$e['fret']}" . ($e['bend'] !== null ? ", bent up to the pitch of fret {$e['bend']}" : '')
+                . ($e['vibrato'] ? ', with vibrato' : '') . ", {$len}";
+        }
+        return $out;
+    }
+
+    private static function length(float $beats): string
+    {
+        return match (true) {
+            abs($beats - 0.25) < 1e-9 => 'a quarter beat',
+            abs($beats - 0.5) < 1e-9 => 'half a beat',
+            abs($beats - 0.75) < 1e-9 => 'three quarters of a beat',
+            abs($beats - 1) < 1e-9 => '1 beat',
+            default => rtrim(rtrim(number_format($beats, 2, '.', ''), '0'), '.') . ' beats',
+        };
+    }
+}

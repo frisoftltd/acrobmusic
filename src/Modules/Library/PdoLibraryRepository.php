@@ -146,7 +146,7 @@ final class PdoLibraryRepository implements LibraryRepository
     public function lessonsForSkill(int $skillId): array
     {
         return $this->rows(
-            "SELECT l.title, l.summary, ls.role
+            "SELECT l.slug, l.title, l.summary, ls.role
              FROM lesson_skills ls JOIN lessons l ON l.id = ls.lesson_id
              WHERE ls.skill_id = :sid AND l.status = 'published'
              ORDER BY l.level, l.sort_order, l.title",
