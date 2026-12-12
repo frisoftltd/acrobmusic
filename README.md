@@ -11,7 +11,7 @@ Stack: PHP 8.2+, MySQL 8 / MariaDB 10.6+, vanilla JavaScript (ES modules), HTML 
 | 2 | Database schema | Done (`database/`) |
 | 3 | Learning dashboard, pillar pages (`/pillars/{code}`) and skill pages (`/skills/{code}`) | Done |
 | 4 | Interactive fretboard (`/fretboard`): any chord or scale in 17 roots and 5 tunings, sound, Find the note drill | Done |
-| 5 | Chord and scale visualization | Not started |
+| 5 | Chord and scale visualization: CAGED, pentatonic and 3-notes-per-string positions and chord shapes on `/fretboard`; progressions in any key on `/progressions` | Done |
 | 6 | Lesson engine | Not started |
 | 7 | Practice tracking | Not started |
 | 8 | AI tutor | Not started |
@@ -22,6 +22,8 @@ Stack: PHP 8.2+, MySQL 8 / MariaDB 10.6+, vanilla JavaScript (ES modules), HTML 
 ```
 mysql -u <user> -p <database> < database/schema.sql
 mysql -u <user> -p <database> < database/seed_reference.sql
+mysql -u <user> -p <database> < database/migrations/003_chord_voicings.sql   # chord shapes (all installs)
+php bin/verify-voicings.php                                                    # checks every chord shape
 ```
 
 `seed_reference.sql` holds verified theory reference data only (tunings, 33 chord types, 28 scales and modes,
