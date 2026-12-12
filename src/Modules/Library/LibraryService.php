@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Library;
 
+use App\Modules\Fretboard\FretboardService;
 use App\Modules\Progress\MasteryLevel;
 use App\Modules\Progress\MasteryStats;
 use App\Theory\Formula;
@@ -40,6 +41,11 @@ final class LibraryService
     public const NO_SKILLS = 'No skills are defined for this pillar yet. Style tracks arrive with the lesson engine (build step 6).';
     public const NO_LESSONS = 'No lessons teach this skill yet. Lessons arrive with the lesson engine (build step 6).';
     public const CONCEPT_NOTE = 'Exercises and assessments for this skill arrive with the lesson engine and practice tracking (build steps 6 and 7).';
+
+    /** Concept skills that already have a tool on the fretboard page. */
+    public const FRETBOARD_TOOLS = [
+        'fb-note-names' => ['href' => '/fretboard?drill=1', 'label' => 'Practise with the Find the note drill'],
+    ];
 
     public function __construct(private readonly LibraryRepository $repo)
     {
@@ -150,7 +156,7 @@ final class LibraryService
         } elseif ($skill['progression_id'] !== null) {
             $detail = $this->progressionDetail((int) $skill['progression_id']);
         } else {
-            $detail = ['type' => 'concept', 'note' => self::CONCEPT_NOTE];
+            $detail = ['type' => 'concept', 'note' => self::CONCEPT_NOTE, 'tool' => self::FRETBOARD_TOOLS[(string) $skill['code']] ?? null];
         }
 
         return [
@@ -195,6 +201,7 @@ final class LibraryService
 
         return [
             'type' => 'chord',
+            'fretboardHref' => FretboardService::href('chord', (string) $chord['code']),
             'chordName' => (string) $chord['name'],
             'symbol' => (string) $chord['symbol'],
             'family' => ucfirst((string) $chord['family']),
@@ -251,6 +258,7 @@ final class LibraryService
 
         return [
             'type' => 'scale',
+            'fretboardHref' => FretboardService::href('scale', (string) $scale['code']),
             'scaleName' => (string) $scale['name'],
             'family' => ucfirst(str_replace('_', ' ', (string) $scale['family'])),
             'chips' => Formula::describe((string) $scale['formula']),

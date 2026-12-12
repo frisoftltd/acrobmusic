@@ -39,6 +39,13 @@
   --role-suspension: #c5dc7a;
   --role-colour: #b0a395;
 
+  /* Fretboard: ebony-dark wood, nickel frets, steel strings */
+  --fb-wood: #2e2119;
+  --fb-fret: #a8988a;
+  --fb-string: #d9cbbd;
+  --fb-inlay: #6b5544;
+  --fb-miss: #ff8f80;
+
   --radius: 14px;
   --gap: 1rem;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -329,6 +336,69 @@ button.primary {
 button.primary:hover { background: var(--lv4); }
 .alert { background: var(--alert-bg); color: var(--alert-text); padding: .65rem .85rem; border-radius: 10px; margin: 0 0 .5rem; }
 
+/* ---------- Fretboard page ---------- */
+
+[hidden] { display: none !important; }
+body:not(.js) .js-only { display: none !important; }
+body.js .no-js { display: none !important; }
+
+.fb-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1rem; margin-top: 1rem; align-items: end; }
+.fb-controls .field { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+.fb-controls .field-wide, .fb-controls .field-wide-phone { grid-column: 1 / -1; }
+.fb-controls label { font-weight: 600; font-size: .9rem; }
+.fb-controls select {
+  font: inherit; width: 100%; min-height: 2.75rem; padding: .5rem .6rem; border: 1px solid var(--field); border-radius: 10px;
+  background: var(--bg); color: var(--text);
+}
+.fb-save-note { grid-column: 1 / -1; margin: 0; }
+#fb-save-status { grid-column: 1 / -1; }
+#fb-save-status:empty { display: none; }
+.fb-controls .checks { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; grid-column: 1 / -1; }
+.fb-controls .checks label { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; font-weight: 400; cursor: pointer; }
+.fb-controls input[type="checkbox"] { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+
+.fb-legend { margin: .5rem 0 .75rem; }
+.fb-legend .chip { font-size: .9rem; padding: .2rem .6rem; }
+.fb-suggest p { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: .6rem .8rem; }
+.fb-suggest .button { margin-left: .4rem; }
+
+.fb-scroll { overflow-x: auto; margin: .5rem 0; padding-bottom: .25rem; -webkit-overflow-scrolling: touch; }
+.fb-svg { display: block; height: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.fb-horizontal { width: 100%; min-width: 46rem; }
+.fb-horizontal[data-frets="24"] { min-width: 72rem; }
+.fb-horizontal[data-frets="12"] { min-width: 38rem; }
+.fb-vertical { width: 100%; max-width: 24rem; margin: 0 auto; }
+
+.fb-wood { fill: var(--fb-wood); }
+.fb-inlay { fill: var(--fb-inlay); }
+.fb-nut { stroke: var(--fb-string); }
+.fb-fret { stroke: var(--fb-fret); }
+.fb-string { stroke: var(--fb-string); }
+.fb-string-label, .fb-fretnum { fill: var(--muted); font: 600 13px var(--font); }
+
+.fb-cell { cursor: pointer; outline: none; }
+.fb-hit { fill: transparent; stroke: transparent; stroke-width: 3; }
+.fb-cell:hover .fb-hit { fill: rgba(243, 236, 228, .08); }
+.fb-cell:focus-visible .fb-hit { stroke: var(--accent); fill: var(--accent-soft); }
+
+.fb-mark rect, .fb-mark circle { fill: var(--role, var(--role-colour)); stroke: var(--bg); }
+.fb-mark.fb-ring circle { fill: var(--bg); stroke: var(--role, var(--role-colour)); }
+.fb-mark.fb-plain circle { fill: var(--surface-2); stroke: var(--field); }
+.fb-mark.fb-found circle { fill: var(--accent); stroke: var(--bg); }
+.fb-mark.fb-reveal circle { fill: var(--bg); stroke: var(--accent); stroke-dasharray: 4 3; stroke-width: 2.5; }
+.fb-mark.fb-miss path { stroke: var(--fb-miss); }
+.fb-label { fill: var(--accent-text); font: 700 13px var(--font); pointer-events: none; }
+.fb-label-long { font-size: 11px; }
+.fb-ring .fb-label, .fb-plain .fb-label, .fb-reveal .fb-label { fill: var(--text); }
+
+.fb-tapped { min-height: 1.5em; color: var(--muted); margin: .25rem 0 0; }
+.fb-drill-status, .fb-drill-banner { font-size: 1.15rem; font-weight: 700; }
+.fb-drill-banner { color: var(--accent); margin: 0 0 .5rem; }
+.fb-drill-status:focus { outline: none; }
+.fb-drill-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.fb-drill.drilling { border-color: var(--accent); }
+.fb-drill .button, .fb-stage .button, .skill-head ~ .card .button { min-height: 2.75rem; }
+
 /* ---------- Motion: only when the user has not asked for less ---------- */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -345,6 +415,9 @@ button.primary:hover { background: var(--lv4); }
 
 @media (min-width: 40rem) {
   main { padding: 1.5rem; }
+  .fb-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fb-controls .field-wide { grid-column: span 2; }
+  .fb-controls .field-wide-phone { grid-column: auto; }
   .hero-inner { padding: 2rem 1.75rem 1.6rem; }
   .tiles { grid-template-columns: repeat(3, 1fr); }
   .grid.pillars, .grid.panels { grid-template-columns: repeat(2, 1fr); }

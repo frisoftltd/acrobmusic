@@ -39,6 +39,7 @@ $d = $k['detail'];
 <?php if ($d['notes'] !== null): ?>
   <p><?= e($d['notes']) ?></p>
 <?php endif; ?>
+  <p><a class="button" href="<?= e($d['fretboardHref']) ?>">See it on the fretboard</a></p>
 </section>
 
 <section class="card" aria-labelledby="h-scales">
@@ -83,6 +84,7 @@ $d = $k['detail'];
 <?php if ($d['notes'] !== null): ?>
   <p><?= e($d['notes']) ?></p>
 <?php endif; ?>
+  <p><a class="button" href="<?= e($d['fretboardHref']) ?>">See it on the fretboard</a></p>
 </section>
 
 <?php if ($d['modesHeading'] !== null): ?>
@@ -134,6 +136,9 @@ $d = $k['detail'];
 
 <?php else: ?>
 <section class="card">
+<?php if ($d['tool'] !== null): ?>
+  <p><a class="button" href="<?= e($d['tool']['href']) ?>"><?= e($d['tool']['label']) ?></a></p>
+<?php endif; ?>
   <p class="empty"><?= e($d['note']) ?></p>
 </section>
 <?php endif; ?>

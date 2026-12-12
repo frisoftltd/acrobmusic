@@ -184,7 +184,7 @@ final class LibraryRoutesTest extends TestCase
         $this->assertStringContainsString('href="/pillars/harmony#chord"', $res->body);
         $this->assertStringContainsString('href="/pillars/scales_modes#scale"', $res->body);
         $this->assertStringContainsString('href="/pillars/harmony#progression"', $res->body);
-        $this->assertSame(1, preg_match('/<span><strong class="num">5<\/strong> built-in tunings<\/span>/', $res->body), 'tunings stay plain text');
+        $this->assertSame(1, preg_match('/<a href="\/fretboard"><strong class="num">5<\/strong> built-in tunings<\/a>/', $res->body), 'tunings link to the fretboard');
         $this->assertStringContainsString('aria-label="Mastery 25 percent"', $res->body);
         $this->assertStringContainsString('<a href="/dashboard" aria-current="page">Dashboard</a>', $res->body);
         $this->assertStringNotContainsString('style="', $res->body, 'the CSP forbids inline styles');

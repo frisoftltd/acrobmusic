@@ -1,0 +1,98 @@
+{
+ "_readme": "Shared theory fixtures for the JS engine (node --test) and the PHP twin (PHPUnit). Strings are numbered guitar-style: 1 = highest-pitched string, 6 = lowest. Tunings list MIDI numbers low to high, as in the tunings table. Octaves are scientific pitch (MIDI 60 = C4); the octave number follows the letter, so B#3 is MIDI 60 and Cb4 is MIDI 59. Every entry was checked by hand.",
+ "roots": ["C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B"],
+ "spelling": [
+  ["Db", "1 3 5 7", "Db F Ab C", null],
+  ["C", "1 b3 b5 bb7", "C Eb Gb Bbb", null],
+  ["F#", "1 b3 b5 b7", "F# A C E", null],
+  ["Bb", "1 3 5 b7 9 13", "Bb D F Ab C G", null],
+  ["E", "1 3 5 b7 #9", "E G# B D F##", null],
+  ["G", "1 3 b7 b9 #9 #11 b13", "G B F Ab A# C# Eb", null],
+  ["C", "1 b2 #2 3 b5 b6 b7", "C Db D# E Gb Ab Bb", null],
+  ["A", "1 2 b3 4 5 b6 7", "A B C D E F G#", null],
+  ["Gb", "1 2 3 4 5 6 7", "Gb Ab Bb Cb Db Eb F", null],
+  ["D", "1 2 b3 4 5 6 b7", "D E F G A B C", null],
+  ["F", "1 2 3 #4 5 6 7", "F G A B C D E", null],
+  ["E", "1 b2 3 4 5 b6 b7", "E F G# A B C D", null],
+  ["A", "1 b3 4 b5 5 b7", "A C D Eb E G", null],
+  ["C", "1 2 3 #4 #5 b7", "C D E F# G# Bb", null],
+  ["C", "1 b2 #2 3 #4 5 6 b7", "C Db D# E F# G A Bb", null],
+  ["Gb", "1 b3 b5 bb7", "Gb Bbb Dbb Fbb", "F#"],
+  ["Db", "1 b3 b5 bb7", "Db Fb Abb Cbb", "C#"],
+  ["Eb", "1 b3 b5 b7", "Eb Gb Bbb Db", "D#"],
+  ["D#", "1 2 3 4 5 6 7", "D# E# F## G# A# B# C##", "Eb"],
+  ["G#", "1 2 3 4 5 6 7", "G# A# B# C# D# E# F##", "Ab"],
+  ["F#", "1 2 3 4 5 6 7", "F# G# A# B C# D# E#", null],
+  ["C#", "1 2 3 4 5 6 7", "C# D# E# F# G# A# B#", null],
+  ["Ab", "1 3 5 b7 #9", "Ab C Eb Gb B", null],
+  ["Bb", "1 3 b7 b9 #9 #11 b13", "Bb D Ab Cb C# E Gb", null],
+  ["B", "1 3 5 7", "B D# F# A#", null],
+  ["A", "1 b3 4 5 b7", "A C D E G", null],
+  ["A#", "1 3 5 b7", "A# C## E# G#", "Bb"],
+  ["C#", "1 3 5 b7 #9", "C# E# G# B D##", "Db"],
+  ["C", "1 3 5", "C E G", null],
+  ["Bb", "1 b2 #2 3 b5 b6 b7", "Bb Cb C# D Fb Gb Ab", null]
+ ],
+ "octaveNames": [
+  [60, "B#", "B#3"],
+  [59, "Cb", "Cb4"],
+  [40, "E", "E2"],
+  [64, "E", "E4"],
+  [60, "C", "C4"],
+  [62, "Ebb", "Ebb4"],
+  [61, "B##", "B##3"],
+  [69, "A", "A4"],
+  [38, "D", "D2"]
+ ],
+ "frequencies": [
+  [69, 440],
+  [40, 82.4069],
+  [45, 110],
+  [64, 329.6276],
+  [60, 261.6256],
+  [38, 73.4162]
+ ],
+ "fretNotes": [
+  ["standard", 6, 5, 45, "A", "A"],
+  ["standard", 5, 7, 52, "E", "E"],
+  ["standard", 3, 4, 59, "B", "B"],
+  ["standard", 2, 1, 60, "C", "C"],
+  ["standard", 1, 12, 76, "E", "E"],
+  ["standard", 4, 1, 51, "D#", "Eb"],
+  ["standard", 2, 6, 65, "F", "F"],
+  ["standard", 6, 24, 64, "E", "E"],
+  ["drop-d", 6, 0, 38, "D", "D"],
+  ["drop-d", 6, 2, 40, "E", "E"],
+  ["half-step-down", 1, 0, 63, "D#", "Eb"],
+  ["half-step-down", 5, 2, 46, "A#", "Bb"]
+ ],
+ "tunings": {
+  "standard": [40, 45, 50, 55, 59, 64],
+  "drop-d": [38, 45, 50, 55, 59, 64],
+  "half-step-down": [39, 44, 49, 54, 58, 63]
+ },
+ "grids": [
+  {
+   "tuning": "standard",
+   "root": "A",
+   "formula": "1 b3 4 5 b7",
+   "maxFret": 12,
+   "cells": ["1/0 E4 5", "1/3 G4 b7", "1/5 A4 1", "1/8 C5 b3", "1/10 D5 4", "1/12 E5 5", "2/1 C4 b3", "2/3 D4 4", "2/5 E4 5", "2/8 G4 b7", "2/10 A4 1", "3/0 G3 b7", "3/2 A3 1", "3/5 C4 b3", "3/7 D4 4", "3/9 E4 5", "3/12 G4 b7", "4/0 D3 4", "4/2 E3 5", "4/5 G3 b7", "4/7 A3 1", "4/10 C4 b3", "4/12 D4 4", "5/0 A2 1", "5/3 C3 b3", "5/5 D3 4", "5/7 E3 5", "5/10 G3 b7", "5/12 A3 1", "6/0 E2 5", "6/3 G2 b7", "6/5 A2 1", "6/8 C3 b3", "6/10 D3 4", "6/12 E3 5"]
+  },
+  {
+   "tuning": "standard",
+   "root": "E",
+   "formula": "1 3 5 b7 #9",
+   "maxFret": 5,
+   "cells": ["1/0 E4 1", "1/3 F##4 #9", "1/4 G#4 3", "2/0 B3 5", "2/3 D4 b7", "2/5 E4 1", "3/0 F##3 #9", "3/1 G#3 3", "3/4 B3 5", "4/0 D3 b7", "4/2 E3 1", "4/5 F##3 #9", "5/2 B2 5", "5/5 D3 b7", "6/0 E2 1", "6/3 F##2 #9", "6/4 G#2 3"]
+  },
+  {
+   "tuning": "drop-d",
+   "root": "D",
+   "formula": "1 3 5",
+   "maxFret": 3,
+   "cells": ["1/2 F#4 3", "2/3 D4 1", "3/2 A3 5", "4/0 D3 1", "5/0 A2 5", "6/0 D2 1"]
+  }
+ ],
+ "_format": "spelling: [root, formula, spelled notes, suggested enharmonic root or null]. fretNotes: [tuning, string, fret, midi, name with sharps, name with flats]. grid cells: \"string/fret spelled-note-with-octave token\", sorted by string then fret, and list every position of the chord or scale from fret 0 to maxFret."
+}

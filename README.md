@@ -10,7 +10,7 @@ Stack: PHP 8.2+, MySQL 8 / MariaDB 10.6+, vanilla JavaScript (ES modules), HTML 
 | 1 | Application architecture | Done ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) |
 | 2 | Database schema | Done (`database/`) |
 | 3 | Learning dashboard, pillar pages (`/pillars/{code}`) and skill pages (`/skills/{code}`) | Done |
-| 4 | Interactive fretboard | Not started |
+| 4 | Interactive fretboard (`/fretboard`): any chord or scale in 17 roots and 5 tunings, sound, Find the note drill | Done |
 | 5 | Chord and scale visualization | Not started |
 | 6 | Lesson engine | Not started |
 | 7 | Practice tracking | Not started |
@@ -52,7 +52,12 @@ PHP tests need no database: `composer install`, then `vendor/bin/phpunit`.
 ## Theory checks
 
 ```
-node tests/check_seed.mjs
+npm test                     # JavaScript theory engine and fretboard (node --test, Node 20+, no packages)
+node tests/check_seed.mjs    # the seed data on its own
+php bin/check-fretboard.php you@example.com   # fretboard data and spellings against the real database
 ```
+
+The JavaScript engine (`public/assets/js/theory`) and its PHP twin (`src/Theory`) are both tested against
+`tests/fixtures/theory/fretboard.json`, a file of hand-checked answers.
 
 Checks formulas, mode rotations, chord-scale compatibility, note spelling in awkward keys, progression lengths and tunings.

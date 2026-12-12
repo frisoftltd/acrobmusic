@@ -5,7 +5,7 @@ foreach ($levels as $lv) {
     $summary[] = $lv['label'] . ' ' . $lv['count'];
 }
 ?>
-<svg class="levelbar" viewBox="0 0 100 3" preserveAspectRatio="none" role="img"
+<svg class="levelbar" viewBox="0 0 100 3" width="100%" height="8" preserveAspectRatio="none" role="img"
      aria-label="<?= e('Skill levels: ' . implode(', ', $summary)) ?>">
 <?php foreach ($levels as $lv): ?>
 <?php if ($lv['count'] > 0): ?>

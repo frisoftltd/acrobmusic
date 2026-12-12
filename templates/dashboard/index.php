@@ -136,6 +136,6 @@ $lib = $d['library'];
     <li><a href="<?= e($lib['chordHref']) ?>"><strong class="num"><?= e($lib['chordTypes']) ?></strong> <?= $lib['chordTypes'] === 1 ? 'chord type' : 'chord types' ?></a></li>
     <li><a href="<?= e($lib['scaleHref']) ?>"><strong class="num"><?= e($lib['scaleTypes']) ?></strong> <?= $lib['scaleTypes'] === 1 ? 'scale or mode' : 'scales and modes' ?></a></li>
     <li><a href="<?= e($lib['progressionHref']) ?>"><strong class="num"><?= e($lib['progressions']) ?></strong> <?= $lib['progressions'] === 1 ? 'progression' : 'progressions' ?></a></li>
-    <li><span><strong class="num"><?= e($lib['tunings']) ?></strong> <?= $lib['tunings'] === 1 ? 'built-in tuning' : 'built-in tunings' ?></span></li>
+    <li><a href="/fretboard"><strong class="num"><?= e($lib['tunings']) ?></strong> <?= $lib['tunings'] === 1 ? 'built-in tuning' : 'built-in tunings' ?></a></li>
   </ul>
 </section>

@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use App\Modules\Fretboard\FretboardService;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\FakeFretboardRepository;
+use UnexpectedValueException;
+
+final class FretboardServiceTest extends TestCase
+{
+    /** @param array<string,mixed> $query @return array<string,mixed> */
+    private function page(array $query = [], ?FakeFretboardRepository $repo = null): array
+    {
+        return (new FretboardService($repo ?? FakeFretboardRepository::fromSeed()))->page(7, $query);
+    }
+
+    /** @param array<string,mixed> $page @return array<string,mixed> */
+    private function data(array $page): array
+    {
+        return json_decode($page['json'], true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public function testEveryChordAndScaleIsOffered(): void
+    {
+        $p = $this->page();
+        $d = $this->data($p);
+        $this->assertCount(61, $d['shapes']);
+        $this->assertCount(33, $p['shapeGroups']['Chords']);
+        // Scales: the parents (major, melodic minor, harmonic minor), Aeolian, and the 7 non-modal scales.
+        $this->assertCount(11, $p['shapeGroups']['Scales']);
+        $this->assertCount(17, $p['shapeGroups']['Modes']);
+        $this->assertSame(['Chords', 'Scales', 'Modes'], array_keys($p['shapeGroups']));
+        $labels = array_column($p['shapeGroups']['Modes'], 'label', 'id');
+        $this->assertSame('Dorian ♭2 (mode 2 of Melodic minor)', $labels['scale:dorian_b2']);
+        $this->assertSame('Half-diminished 7 (m7♭5)', array_column($p['shapeGroups']['Chords'], 'label', 'id')['chord:m7b5']);
+        $this->assertSame('Major triad', array_column($p['shapeGroups']['Chords'], 'label', 'id')['chord:maj']);
+    }
+
+    public function testTuningsArriveAsMidiNumbersStandardFirst(): void
+    {
+        $d = $this->data($this->page());
+        $this->assertSame('standard', $d['tunings'][0]['code']);
+        $this->assertSame([40, 45, 50, 55, 59, 64], $d['tunings'][0]['strings']);
+        $this->assertCount(5, $d['tunings']);
+    }
+
+    public function testDefaultsWithNoQuery(): void
+    {
+        $p = $this->page();
+        $d = $this->data($p);
+        $this->assertSame(['root' => null, 'shape' => null, 'tuning' => null, 'drill' => false], $d['initial']);
+        $this->assertSame(['root' => 'A', 'shape' => 'scale:minor_pentatonic', 'tuning' => 'standard'], $d['defaults']);
+        $this->assertSame('A Minor pentatonic', $p['title']);
+        $this->assertSame(['A · 1 root', 'C · ♭3 third', 'D · 4 colour tone', 'E · 5 fifth', 'G · ♭7 seventh'], array_column($p['legend'], 'text'));
+    }
+
+    public function testAValidQueryIsUsedAndSpelledOnTheServer(): void
+    {
+        $p = $this->page(['root' => 'E', 'shape' => 'chord:7#9', 'tuning' => 'drop-d']);
+        $d = $this->data($p);
+        $this->assertSame(['root' => 'E', 'shape' => 'chord:7#9', 'tuning' => 'drop-d', 'drill' => false], $d['initial']);
+        $this->assertSame('E7(♯9) · Dominant 7 sharp 9', $p['title']);
+        $this->assertSame('E · 1 root', $p['legend'][0]['text']);
+        $this->assertSame('F♯♯ · ♯9 extension', $p['legend'][4]['text']);
+        $this->assertNull($p['suggest']);
+    }
+
+    public function testAnAwkwardKeySuggestsItsEnharmonic(): void
+    {
+        $p = $this->page(['root' => 'D#', 'shape' => 'scale:major']);
+        $this->assertSame('E♭', $p['suggest']);
+        $this->assertSame('D♯ Major (Ionian)', $p['title']);
+    }
+
+    public function testInvalidQueryValuesAreIgnored(): void
+    {
+        $d = $this->data($this->page(['root' => 'H', 'shape' => 'chord:nope', 'tuning' => ['x'], 'drill' => 'yes']));
+        $this->assertSame(['root' => null, 'shape' => null, 'tuning' => null, 'drill' => false], $d['initial']);
+        $d = $this->data($this->page(['shape' => '', 'drill' => '1']));
+        $this->assertSame('', $d['initial']['shape'], 'empty shape = every note');
+        $this->assertTrue($d['initial']['drill']);
+    }
+
+    public function testJsonCannotBreakOutOfTheScriptElement(): void
+    {
+        $repo = FakeFretboardRepository::fromSeed();
+        $repo->tunings[0]['name'] = '</script><script>alert(1)</script>';
+        $json = $this->page([], $repo)['json'];
+        $this->assertStringNotContainsString('</script>', $json);
+        $this->assertStringNotContainsString('<', $json);
+        $this->assertSame('</script><script>alert(1)</script>', $this->data(['json' => $json])['tunings'][0]['name']);
+    }
+
+    public function testABadFormulaFailsLoudly(): void
+    {
+        $repo = FakeFretboardRepository::fromSeed();
+        $repo->chords[] = ['code' => 'bad', 'name' => 'Bad', 'symbol' => 'x', 'family' => 'triad', 'formula' => '1 3 15'];
+        $this->expectException(\InvalidArgumentException::class);
+        $this->page([], $repo);
+    }
+
+    public function testNoTuningsFailsLoudly(): void
+    {
+        $repo = FakeFretboardRepository::fromSeed();
+        $repo->tunings = [];
+        $this->expectException(UnexpectedValueException::class);
+        $this->page([], $repo);
+    }
+
+    public function testLinksEncodeCodesWithHashes(): void
+    {
+        $this->assertSame('/fretboard?shape=chord%3A7%235', FretboardService::href('chord', '7#5'));
+        $this->assertSame('/fretboard?root=F%23&shape=scale%3Adorian', FretboardService::href('scale', 'dorian', 'F#'));
+    }
+
+    public function testAccountSettingsAreMappedAndOutOfRangeValuesFallBack(): void
+    {
+        $repo = FakeFretboardRepository::fromSeed();
+        $repo->settings = ['tuning_code' => 'dadgad', 'fret_count' => 24, 'label_mode' => 'interval', 'left_handed' => 1];
+        $p = $this->page([], $repo);
+        $this->assertSame(['tuning' => 'dadgad', 'frets' => 24, 'labels' => 'intervals', 'lefty' => true], $this->data($p)['account']);
+        $this->assertSame('dadgad', $p['selected']['tuning'], 'the account tuning is the starting tuning');
+        $this->assertSame('drop-d', $this->page(['tuning' => 'drop-d'], $repo)['selected']['tuning'], 'a tuning in the link wins');
+
+        $repo->settings = ['tuning_code' => null, 'fret_count' => 19, 'label_mode' => 'note', 'left_handed' => 0];
+        $this->assertSame(['tuning' => 'standard', 'frets' => 15, 'labels' => 'notes', 'lefty' => false], $this->data($this->page([], $repo))['account']);
+    }
+
+    public function testSavingSettingsValidatesEveryField(): void
+    {
+        $repo = FakeFretboardRepository::fromSeed();
+        $service = new FretboardService($repo);
+        $ok = ['tuning' => 'drop-d', 'frets' => '24', 'labels' => 'intervals', 'lefty' => '1'];
+        $this->assertNull($service->saveSettings(7, $ok));
+        $this->assertSame([[7, 'drop-d', 24, 'interval', true]], $repo->saved);
+        $bad = [
+            ['tuning' => 'nope'], ['frets' => '13'], ['frets' => '24.0'], ['frets' => ['24']],
+            ['labels' => 'none'], ['lefty' => 'yes'], ['lefty' => null],
+        ];
+        foreach ($bad as $change) {
+            $this->assertNotNull($service->saveSettings(7, array_merge($ok, $change)), json_encode($change));
+        }
+        $this->assertCount(1, $repo->saved, 'nothing invalid was stored');
+    }
+}
+

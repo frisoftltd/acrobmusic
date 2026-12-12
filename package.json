@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "No dependencies and no build step. Only here so Node runs the browser ES modules in tests.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test tests/js/theory.test.mjs tests/js/fretboard.test.mjs tests/js/imports.test.mjs && node tests/check_seed.mjs"
+  }
+}

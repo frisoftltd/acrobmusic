@@ -19,7 +19,8 @@ final class CssContrastTest extends TestCase
     public static function setUpBeforeClass(): void
     {
         $css = (string) file_get_contents(dirname(__DIR__, 2) . '/public/assets/css/app.css');
-        $root = substr($css, (int) strpos($css, ':root'), 3000);
+        $start = (int) strpos($css, ':root');
+        $root = substr($css, $start, (int) strpos($css, '}', $start) - $start);
         preg_match_all('/--([a-z0-9-]+):\s*([^;]+);/', $root, $m, PREG_SET_ORDER);
         foreach ($m as $r) {
             self::$vars[$r[1]] = trim($r[2]);
@@ -147,4 +148,27 @@ final class CssContrastTest extends TestCase
         $this->assertStringNotContainsString('url(', $css, 'the CSP only allows same-origin resources; none are needed');
         $this->assertStringContainsString('prefers-reduced-motion', $css);
     }
+
+    public function testFretboardNoteLabelsAreReadable(): void
+    {
+        // Solid markers carry dark text on the role colour; rings and plain markers carry light text on dark fills.
+        foreach (['root', 'third', 'fifth', 'seventh', 'sixth', 'extension', 'suspension', 'colour'] as $role) {
+            $this->assertGreaterThanOrEqual(4.5, self::ratio(self::rgb('accent-text'), self::rgb('role-' . $role)), "label on --role-{$role}");
+        }
+        $this->assertGreaterThanOrEqual(4.5, self::ratio(self::rgb('accent-text'), self::rgb('accent')), 'label on a found note');
+        $this->assertGreaterThanOrEqual(4.5, self::ratio(self::rgb('text'), self::rgb('surface-2')), 'label on a plain note');
+        $this->assertGreaterThanOrEqual(4.5, self::ratio(self::rgb('text'), self::rgb('bg')), 'label inside a ring');
+    }
+
+    public function testFretboardGraphicsStandOutFromTheWood(): void
+    {
+        foreach (['root', 'third', 'fifth', 'seventh', 'sixth', 'extension', 'suspension', 'colour'] as $role) {
+            $this->assertGreaterThanOrEqual(3.0, self::ratio(self::rgb('role-' . $role), self::rgb('fb-wood')), "--role-{$role} on the wood");
+        }
+        foreach (['fb-fret', 'fb-string', 'fb-miss', 'accent', 'field'] as $name) {
+            $this->assertGreaterThanOrEqual(3.0, self::ratio(self::rgb($name), self::rgb('fb-wood')), "--{$name} on the wood");
+        }
+        $this->assertGreaterThanOrEqual(4.5, self::ratio(self::rgb('muted'), self::rgb('surface')), 'string names and fret numbers');
+    }
 }
+

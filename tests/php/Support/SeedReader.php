@@ -89,4 +89,16 @@ final class SeedReader
         }
         return $out;
     }
+
+    /** @return array<string,array{id:int,code:string,name:string,strings:string,isStandard:bool}> keyed by code */
+    public static function tunings(): array
+    {
+        $block = self::block('INSERT INTO tunings', 'INSERT INTO chord_types');
+        preg_match_all("/^\s*\(\s*(\d+),\s*'([^']+)',\s*'([^']+)',\s*'([\d ]+)',\s*([01])\)/m", $block, $m, PREG_SET_ORDER);
+        $out = [];
+        foreach ($m as $r) {
+            $out[$r[2]] = ['id' => (int) $r[1], 'code' => $r[2], 'name' => $r[3], 'strings' => $r[4], 'isStandard' => $r[5] === '1'];
+        }
+        return $out;
+    }
 }

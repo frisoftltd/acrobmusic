@@ -135,6 +135,24 @@ Pure functions, no database, all unit-tested (and checked against every formula 
 
 `php bin/check-dashboard.php <email>` runs the dashboard queries, builds every pillar page and every skill page against the real database, and prints one sample per kind with its derived Roman numerals and step patterns.
 
+## Interactive fretboard (build step 4, module `src/Modules/Fretboard`)
+
+`GET /fretboard` (signed-in users, nav entry "Fretboard") draws the neck as SVG with `public/assets/js/modules/fretboard-page.js`.
+
+- Choose a root (17 spellings), any of the 33 chord types or 28 scales and modes (grouped Chords / Scales / Modes like the skills), and a tuning (built-in plus the user's own). Every position from fret 0 to 12, 15 or 24 lights up, spelled for the key and coloured by tone role. Shape also carries the role: square = root, solid circle = 3, 5, 6, 7, ring = 2, 4, 9, 11, 13 and other colour tones. With no shape it shows every note (sharps or flats).
+- Labels: note names, intervals or none. Left-handed mirrors the neck. Below 48rem wide the neck turns vertical (nut on top, low string on the left) so frets stay big enough to tap.
+- Tapping a fret plays it (Web Audio, two oscillators, exact equal-tempered pitch) and names it with its octave, interval and role. "Play" runs the chord tones or the scale upward from the root between C3 and B3.
+- When a spelling needs double sharps or flats and the other spelling of the root needs fewer (D♯ major, G♭ dim7), the page offers the enharmonic root.
+- Find the note drill: a random pitch (black keys named as a sharp or a flat), tap every place it appears from fret 0 to 12. Score for the visit only; saving arrives with practice tracking (step 7).
+- Keyboard: one tab stop on the neck, arrow keys move the way they point, Enter or Space plays.
+- Settings: tuning, fret count, label mode and left-handed are saved to the `users` row (`default_tuning_id`, `fret_count`, `label_mode`, `left_handed`) through `POST /fretboard/settings` (CSRF checked). Root, shape, sound, black-key spelling and "no labels" stay in localStorage. A link's `root`, `shape` and `tuning` override both.
+- Chord, arpeggio, scale and mode skill pages link to `/fretboard?shape=chord:<code>` or `scale:<code>`; the note-names skill links to `/fretboard?drill=1`; the dashboard's tuning count links here.
+- The page data is a `<script type="application/json">` block (never executed, so the CSP holds). The server checks every formula spells in all 17 roots without triple accidentals before rendering.
+
+Theory engine: `theory/interval.js`, `pitch.js`, `speller.js` and `fretboard/model.js`, `drill.js` are pure and tested with `node --test`; `src/Theory/Pitch.php`, `Speller.php`, `FretPositions.php` are the PHP twin. Both read `tests/fixtures/theory/fretboard.json`.
+
+Caching: `asset()` adds `?v=<content hash>` to stylesheet and script URLs. ES modules imported by the page script cannot carry that version, so the server must send `Cache-Control: no-cache` for `.js` files (see briefing 04).
+
 ## Build order
 
 1. Architecture  2. Database schema  3. Dashboard  4. Interactive fretboard  5. Chord and scale visualization  6. Lesson engine  7. Practice tracking  8. AI tutor  9. Full test pass of musical calculations
