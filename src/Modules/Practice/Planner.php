@@ -19,6 +19,8 @@ final class Planner
 {
     /** Kinds that take turns in a pillar's main block. */
     public const LANES = [
+        // Every third soloing session works on lead technique (bends, slides, legato, picking...) in the main block.
+        'soloing' => [['improvisation'], ['improvisation'], ['technique']],
         'harmony' => [['chord'], ['progression']],
         'scales_modes' => [['scale', 'mode'], ['arpeggio']],
     ];
@@ -143,7 +145,9 @@ final class Planner
             if ($item === null) {
                 continue;
             }
-            [$score, $reason] = self::score($item['lesson_slug'] === null ? ['lesson' => null] + $s : $s, $today);
+            // A warm-up from an unopened lesson ranks like any new skill: the lesson itself is started in a main block.
+            $fresh = $item['lesson_slug'] === null || ($block === 'warmup' && ($s['lesson']['status'] ?? null) === null);
+            [$score, $reason] = self::score($fresh ? ['lesson' => null] + $s : $s, $today);
             $key = [$score, -Drills::rank($s), -(int) $s['id']];
             if ($best === null || $key > $best[0]) {
                 $best = [$key, $item + ['reason' => $reason, 'skill' => $s]];

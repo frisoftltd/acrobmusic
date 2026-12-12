@@ -13,7 +13,7 @@ Stack: PHP 8.2+, MySQL 8 / MariaDB 10.6+, vanilla JavaScript (ES modules), HTML 
 | 4 | Interactive fretboard (`/fretboard`): any chord or scale in 17 roots and 5 tunings, sound, Find the note drill | Done |
 | 5 | Chord and scale visualization: CAGED, pentatonic and 3-notes-per-string positions and chord shapes on `/fretboard`; progressions in any key on `/progressions` | Done |
 | 6 | Lesson engine (`/lessons`): Markdown lessons in `content/` imported with `php bin/import-content.php`, embedded fretboards, chord shapes, playable phrases and backing tracks; completing a lesson moves its skills to Introduced. Lessons so far: 6 melodic soloing, 9 lead technique, 5 harmony | Done (more pillars in progress) |
-| 7 | Practice tracking | Not started |
+| 7 | Practice planner and tracking (`/practice`): 3 to 5 practice days, three 30-minute sessions a day in four timed blocks (warm-up and technique, main focus, apply it over a backing track, review), every pillar each week weighted to soloing then harmony, a timer, metronome and ear quizzes, logging that moves skills to Practising, plan-aware streak and history | Done |
 | 8 | AI tutor | Not started |
 | 9 | Full test pass of musical calculations | Not started |
 
@@ -25,6 +25,10 @@ mysql -u <user> -p <database> < database/seed_reference.sql
 mysql -u <user> -p <database> < database/migrations/003_chord_voicings.sql   # chord shapes (all installs)
 php bin/verify-voicings.php                                                    # checks every chord shape
 ```
+
+Existing databases from before step 7 also need `database/migrations/004_practice_planner.sql` once
+(the `practice_plans` table and the slot, focus and key columns of `practice_sessions`; `schema.sql` already has them).
+`php bin/check-practice.php <email or username>` checks it and plans a sample day without saving it.
 
 `seed_reference.sql` holds verified theory reference data only (tunings, 33 chord types, 28 scales and modes,
 chord-to-scale options, 15 progressions, pillars and skills). It contains no lessons or placeholder content.

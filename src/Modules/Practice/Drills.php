@@ -360,7 +360,7 @@ final class Drills
         $slug = (string) $lesson['slug'];
         $title = (string) $lesson['title'];
         $href = '/lessons/' . rawurlencode($slug);
-        $own = $lesson['backing'] ?? null;
+        $own = $block === 'warmup' ? null : ($lesson['backing'] ?? null);
         $status = $lesson['status'] ?? null;
         $cat = self::category($skill, $block);
         if ($block === 'apply') {

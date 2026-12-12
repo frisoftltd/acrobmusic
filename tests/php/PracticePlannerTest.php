@@ -171,7 +171,18 @@ final class PracticePlannerTest extends TestCase
                 $missing[] = $s['code'];
             }
         }
-        $this->assertSame(['ear-progressions'], $missing, 'progressions by ear needs its lesson');
+        // Skills with no built-in drill must be taught by a lesson in content/, so the planner reaches them through it.
+        $taught = [];
+        foreach (glob(dirname(__DIR__, 2) . '/content/*/*.md') ?: [] as $file) {
+            if (preg_match('/^teaches:\s*(.+)$/m', (string) file_get_contents($file), $m) === 1) {
+                foreach (preg_split('/\s*,\s*/', trim($m[1])) ?: [] as $code) {
+                    $taught[$code] = true;
+                }
+            }
+        }
+        // Style skills without a lesson are covered by the style-progression fallback (see the styles test).
+        $orphans = array_values(array_filter($missing, static fn (string $c): bool => !isset($taught[$c]) && !str_starts_with($c, 'style-')));
+        $this->assertSame(['ear-progressions'], $orphans, 'only progressions by ear waits for its lesson');
     }
 
     public function testEveryBackingSpellsInEveryKeyOfTheDay(): void
