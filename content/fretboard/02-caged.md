@@ -37,7 +37,7 @@ Then the C shape returns at fret 12 (x 15 14 12 13 12), an octave above the open
 
 Each shape **shares notes** with the next: the top of one shape is the bottom of the next. For example, the A shape's notes at fret 5 (G on string 4, C on string 3, E on string 2) are also in the G shape.
 
-The same order works for every chord; only the starting point changes. For G major the E shape is at fret 3, so the order from there is E (3), D (5), C (8), A (10), G (12 to 15).
+The same order works for every chord; only the starting point changes. For G major the E shape is at fret 3, so the order from there is E (3), D (5), C (7), A (10), G (12 to 15).
 
 ## Fretboard
 
