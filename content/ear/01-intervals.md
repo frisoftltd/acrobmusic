@@ -25,7 +25,7 @@ Intervals counted from A, with one well-known melody that starts with each (asce
 | Semitones | Interval | From A | Melody that starts with it |
 | --- | --- | --- | --- |
 | 1 | minor 2nd (♭2) | B♭ | the "Jaws" theme |
-| 2 | major 2nd (2) | B | "Happy Birthday" (on "Hap-py") |
+| 2 | major 2nd (2) | B | "Happy Birthday" (from "py" up to "birth") |
 | 3 | minor 3rd (♭3) | C | "Greensleeves" |
 | 4 | major 3rd (3) | C♯ | "When the Saints Go Marching In" |
 | 5 | perfect 4th (4) | D | "Here Comes the Bride" |
