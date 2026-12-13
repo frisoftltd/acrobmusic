@@ -41,7 +41,7 @@ final class LibraryService
 
     public const NO_SKILLS = 'No skills are defined for this pillar yet. Style skills arrive with the style tracks.';
     public const NO_LESSONS = 'No published lesson teaches this skill yet.';
-    public const CONCEPT_NOTE = 'Exercises and assessments for this skill arrive with the lesson engine and practice tracking (build steps 6 and 7).';
+    public const CONCEPT_NOTE = 'Your practice plan schedules this skill when it is due.';
 
     /** Concept skills that already have a tool on the fretboard page. */
     public const FRETBOARD_TOOLS = [

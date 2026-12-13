@@ -140,7 +140,7 @@ $d = $k['detail'];
 <?php if ($d['tool'] !== null): ?>
   <p><a class="button" href="<?= e($d['tool']['href']) ?>"><?= e($d['tool']['label']) ?></a></p>
 <?php endif; ?>
-  <p class="empty"><?= e($d['note']) ?></p>
+  <p class="empty"><?= e($d['note']) ?> <a href="/practice">Open my practice plan</a></p>
 </section>
 <?php endif; ?>
 

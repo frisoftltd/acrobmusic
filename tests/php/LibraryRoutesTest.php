@@ -139,7 +139,7 @@ final class LibraryRoutesTest extends TestCase
         $this->assertStringContainsString('beats-8', $prog->body);
 
         $concept = $this->get($app, '/skills/solo-phrasing');
-        $this->assertStringContainsString('arrive with the lesson engine and practice tracking (build steps 6 and 7)', $concept->body);
+        $this->assertStringContainsString('Your practice plan schedules this skill when it is due.', $concept->body);
         $this->assertStringContainsString('Mastery ladder', $concept->body);
         $this->assertStringContainsString('No published lesson teaches this skill yet.', $concept->body);
         $this->assertStringContainsString('Self-ratings never lift a skill above level 2.', $concept->body);
