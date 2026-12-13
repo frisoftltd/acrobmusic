@@ -25,6 +25,8 @@ final class TutorRoutesTest extends TestCase
     private ArraySession $session;
     private FakeTutorRepository $repo;
     private ?ScriptedTutorClient $client;
+    /** @var array<string,string> */
+    private array $env = ['APP_ENV' => 'production'];
 
     protected function setUp(): void
     {
@@ -38,7 +40,7 @@ final class TutorRoutesTest extends TestCase
     {
         $store = new FakeUserStore();
         $store->addUser(7, 'alex@example.com', 'correct horse battery', 'Alex');
-        $config = new Config(['APP_ENV' => 'production']);
+        $config = new Config($this->env);
         $services = new Services($config, new Db($config), $this->session, $store, dirname(__DIR__, 2) . '/templates');
         $clock = static fn (): DateTimeImmutable => new DateTimeImmutable('2026-12-13 08:00:00', new DateTimeZone('UTC'));
         $app = new App($config, $services, [new TutorModule($this->repo, $this->client, $clock)]);
@@ -56,6 +58,7 @@ final class TutorRoutesTest extends TestCase
 
     public function testTheEmptyPageWithoutAKey(): void
     {
+        $this->env['TUTOR_ENGINE'] = 'claude';
         $this->session->set('uid', 7);
         $res = $this->call('GET', '/tutor');
         $this->assertSame(200, $res->status);
@@ -72,6 +75,27 @@ final class TutorRoutesTest extends TestCase
             ' type="module" src="' . asset('/assets/js/modules/tutor-page.js') . '"',
             ' type="application/json" id="lesson-data"',
         ], $m[1]);
+    }
+
+    public function testTheBuiltInCoachIsTheDefault(): void
+    {
+        $this->session->set('uid', 7);
+        $b = $this->call('GET', '/tutor')->body;
+        $this->assertStringContainsString('<h1 id="h-tutor">Ask your coach</h1>', $b);
+        $this->assertStringContainsString('No outside AI, no cost.', $b);
+        $this->assertStringNotContainsString('ANTHROPIC_API_KEY', $b);
+        $this->assertStringNotContainsString('budget', $b);
+
+        $this->call('POST', '/tutor/new', [], ['message' => 'What notes are in Dm7?']);
+        $step = json_decode($this->call('POST', '/tutor/c/1/step')->body, true);
+        $this->assertSame(['state' => 'working', 'tools' => ['Spelled Dm7']], $step);
+        $this->assertSame(['state' => 'done'], json_decode($this->call('POST', '/tutor/c/1/step')->body, true));
+        $b = $this->call('GET', '/tutor/c/1')->body;
+        $this->assertStringContainsString('<strong>D F A C</strong>', $b);
+        $this->assertStringContainsString('<p class="who">Coach</p>', $b);
+        $this->assertStringContainsString('<summary>How the coach checked (1)</summary>', $b);
+        $this->assertStringNotContainsString('could not be drawn', $b);
+        $this->assertSame([], $this->repo->usage, 'the coach costs nothing and records no usage');
     }
 
     public function testAConversationFromStartToAnswer(): void

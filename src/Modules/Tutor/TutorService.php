@@ -125,7 +125,8 @@ final class TutorService
         if (self::stepsSinceLearner($messages) >= self::MAX_STEPS_PER_REPLY) {
             return ['state' => 'error', 'error' => 'The tutor used ' . self::MAX_STEPS_PER_REPLY . ' steps without finishing. Ask again, maybe in smaller parts.'];
         }
-        $refusal = $this->guard->refusal((int) $user['id'], $nowUtc);
+        $local = $this->model === LocalCoach::MODEL;
+        $refusal = $local ? null : $this->guard->refusal((int) $user['id'], $nowUtc);
         if ($refusal !== null) {
             return ['state' => 'error', 'error' => $refusal];
         }
@@ -143,7 +144,9 @@ final class TutorService
         } catch (TutorException $e) {
             return ['state' => 'error', 'error' => $e->getMessage()];
         }
-        $this->guard->record((int) $user['id'], $r['model'], $r['usage'], $nowUtc);
+        if (!$local) {
+            $this->guard->record((int) $user['id'], $r['model'], $r['usage'], $nowUtc);
+        }
         $content = $r['content'] !== [] ? $r['content'] : [['type' => 'text', 'text' => '(The tutor gave no answer.)']];
         $this->repo->addMessage($conversationId, 'assistant', $content, $r['model'], $r['stop_reason'],
             $r['usage']['input_tokens'] + $r['usage']['cache_read_input_tokens'] + $r['usage']['cache_creation_input_tokens'], $r['usage']['output_tokens']);
@@ -291,6 +294,7 @@ final class TutorService
             'usage' => $this->guard->summary($nowUtc),
             'drafts' => count($this->repo->drafts($userId)),
             'model' => $this->model,
+            'local' => $this->model === LocalCoach::MODEL,
         ];
     }
 
@@ -372,6 +376,7 @@ final class TutorService
             'check_widgets' => 'Checked the diagrams',
             'learner_profile' => 'Read your skills and plan',
             'recent_practice' => 'Read your recent practice',
+            'practice_analysis' => 'Analysed your last four weeks',
             'find_lessons' => 'Looked up lessons',
             'lesson_authoring_guide' => 'Read the lesson format',
             'save_draft_lesson' => 'Saved a draft lesson',

@@ -57,6 +57,23 @@ interface TutorRepository
      */
     public function recentPractice(int $userId, int $limit): array;
 
+    /**
+     * Every item of the user's finished sessions since a date (user's time zone), oldest first, for trends.
+     *
+     * @return array<int,array{session_date:string,item_code:string,title:string,skill_code:string,skill_name:string,pillar:string,measure:string,target_value:?float,result_value:?float,completed:bool}>
+     */
+    public function itemHistory(int $userId, string $fromDate): array;
+
+    /**
+     * Ear-training answers since a UTC time, counted per exercise type and item.
+     *
+     * @return array<int,array{exercise_type:string,item_key:string,answers:int,correct:int}>
+     */
+    public function earStats(int $userId, string $fromUtc): array;
+
+    /** @return string|null the date (user's time zone) of the user's first practice session ever */
+    public function firstSessionDate(int $userId): ?string;
+
     /** @return array{id:int,slug:string,title:string,summary:?string}|null a published lesson */
     public function lessonBySlug(string $slug): ?array;
 

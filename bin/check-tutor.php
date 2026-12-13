@@ -3,10 +3,11 @@
 declare(strict_types=1);
 
 /**
- * Check of the AI tutor against the real database: confirms migration 007 is applied, that an API key is set
- * (without printing it), that the theory tools spell known chords and scales correctly from the seeded tables,
- * that the learner profile tool can read a user's skills and plan, and shows this month's tutor spend.
- * With --ping it also sends one very small request to the Anthropic API (costs well under one US cent).
+ * Check of the tutor against the real database: confirms migration 007 is applied, that the theory tools spell
+ * known chords and scales correctly from the seeded tables, that the learner tools can read a user's skills,
+ * plan and practice, and asks the built-in coach a few questions for that user (nothing leaves the server).
+ * With TUTOR_ENGINE=claude it also checks that an API key is set (without printing it) and shows this month's
+ * spend; --ping then sends one very small request to the Anthropic API (costs well under one US cent).
  * Usage: php bin/check-tutor.php <email or username> [--ping]
  */
 if (PHP_SAPI !== 'cli') {
@@ -19,6 +20,8 @@ $root = require dirname(__DIR__) . '/bootstrap.php';
 use App\Core\Config;
 use App\Core\Db;
 use App\Modules\Tutor\AnthropicTutorClient;
+use App\Modules\Tutor\LocalCoach;
+use App\Modules\Tutor\TutorService;
 use App\Modules\Tutor\PdoTutorRepository;
 use App\Modules\Tutor\TheoryTools;
 use App\Modules\Tutor\Toolbox;
@@ -55,10 +58,14 @@ try {
         $check((bool) $pdo->query("SHOW TABLES LIKE '{$t}'")->fetchColumn(), "table {$t} exists (migration 007)");
     }
 
+    $engine = strtolower(trim((string) $config->get('TUTOR_ENGINE', 'local'))) === 'claude' ? 'claude' : 'local';
+    echo "Engine: {$engine}" . ($engine === 'local' ? ' (built-in coach, no outside AI)' : '') . "\n";
     $key = (string) $config->get('ANTHROPIC_API_KEY', '');
-    $check($key !== '', 'ANTHROPIC_API_KEY is set in .env (' . ($key === '' ? 'missing' : strlen($key) . ' characters, not shown') . ')');
     $model = trim((string) $config->get('ANTHROPIC_MODEL', '')) ?: 'claude-opus-5-5';
-    echo "Model: {$model}, effort: " . ($config->get('TUTOR_EFFORT', 'medium') ?: 'medium') . "\n";
+    if ($engine === 'claude') {
+        $check($key !== '', 'ANTHROPIC_API_KEY is set in .env (' . ($key === '' ? 'missing' : strlen($key) . ' characters, not shown') . ')');
+        echo "Model: {$model}, effort: " . ($config->get('TUTOR_EFFORT', 'medium') ?: 'medium') . "\n";
+    }
 
     $repo = new PdoTutorRepository($db);
     $theory = new TheoryTools($repo->catalog(), $repo->chordScaleOptions(), $repo->scaleInfo());
@@ -80,11 +87,39 @@ try {
     [$lessons, $isError] = $tools->run('find_lessons', ['pillar' => 'soloing'], $user, null, $now);
     $check(!$isError, 'find_lessons runs');
 
-    $guard = UsageGuard::fromConfig($repo, $config);
-    $s = $guard->summary($now);
-    printf("Tutor spend this month (estimate, all users): $%.2f of $%.2f\n", $s['spent'], $s['budget']);
+    [$analysis, $isError] = $tools->run('practice_analysis', [], $user, null, $now);
+    $a = json_decode($analysis, true);
+    $check(!$isError && is_array($a), 'practice_analysis reads the last four weeks');
+    if (is_array($a)) {
+        echo "     {$a['sessions_done']} sessions done, {$a['sessions_planned_so_far']} planned so far, " . count($a['suggestions']) . " suggestions\n";
+    }
 
-    if ($ping && $key !== '') {
+    $guard = UsageGuard::fromConfig($repo, $config);
+    if ($engine === 'local') {
+        // Ask the coach for real, in a conversation that is deleted afterwards.
+        $coach = new TutorService($repo, new LocalCoach($repo->catalog()), $guard, LocalCoach::MODEL);
+        foreach ([
+            'What notes are in Dm7?' => 'D F A C',
+            'ii-V-I in Bb' => '| Cm7 | ii | C Eb G Bb |',
+            'How am I doing?' => 'Your last four weeks',
+        ] as $q => $expect) {
+            $conv = $coach->start($user, $q);
+            if (!is_int($conv)) {
+                $check(false, "coach: {$q} ({$conv})");
+                continue;
+            }
+            $r = $coach->run($user, $conv, $now);
+            $msgs = $repo->messages($conv);
+            $text = implode("\n", array_column(array_filter(end($msgs)['content'], static fn (array $b): bool => $b['type'] === 'text'), 'text'));
+            $check($r['state'] === 'done' && str_contains($text, $expect), "coach answers \"{$q}\"");
+            $repo->deleteConversation((int) $user['id'], $conv);
+        }
+    } else {
+        $s = $guard->summary($now);
+        printf("Tutor spend this month (estimate, all users): $%.2f of $%.2f\n", $s['spent'], $s['budget']);
+    }
+
+    if ($ping && $engine === 'claude' && $key !== '') {
         try {
             $r = (new AnthropicTutorClient($key, 60.0))->create([
                 'model' => $model, 'max_tokens' => 64, 'effort' => 'low', 'tools' => [],

@@ -45,6 +45,12 @@ final class TutorModule implements Module
         // Built on first use, so pages that never touch the tutor never load its reference data.
         $service = static function () use (&$lazy, $repo, $config): TutorService {
             if ($lazy === null) {
+                // TUTOR_ENGINE=local (the default) is the built-in coach: no AI model, nothing leaves the server.
+                // TUTOR_ENGINE=claude uses the Anthropic API and needs ANTHROPIC_API_KEY.
+                if (strtolower(trim((string) $config->get('TUTOR_ENGINE', 'local'))) !== 'claude') {
+                    $lazy = new TutorService($repo, new LocalCoach($repo->catalog()), UsageGuard::fromConfig($repo, $config), LocalCoach::MODEL);
+                    return $lazy;
+                }
                 $key = (string) $config->get('ANTHROPIC_API_KEY', '');
                 $client = $key !== '' ? new AnthropicTutorClient($key, 300.0) : null;
                 $model = trim((string) $config->get('ANTHROPIC_MODEL', '')) ?: 'claude-opus-5-5';

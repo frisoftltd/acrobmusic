@@ -171,6 +171,46 @@ final class PdoTutorRepository implements TutorRepository
         return $out;
     }
 
+    public function itemHistory(int $userId, string $fromDate): array
+    {
+        return array_map(static fn (array $r): array => [
+            'session_date' => (string) $r['session_date'], 'item_code' => (string) $r['item_code'], 'title' => (string) $r['title'],
+            'skill_code' => (string) $r['skill_code'], 'skill_name' => (string) $r['skill_name'], 'pillar' => (string) $r['pillar'],
+            'measure' => (string) $r['measure'], 'target_value' => $r['target_value'] === null ? null : (float) $r['target_value'],
+            'result_value' => $r['result_value'] === null ? null : (float) $r['result_value'], 'completed' => (int) $r['completed'] === 1,
+        ], $this->rows(
+            "SELECT ps.session_date, COALESCE(e.code, c.code) AS item_code, COALESCE(e.title, c.title) AS title,
+                    s.code AS skill_code, s.name AS skill_name, p.code AS pillar, COALESCE(e.measure, 'checklist') AS measure,
+                    e.target_value, pi.result_value, pi.completed
+             FROM practice_items pi
+             JOIN practice_sessions ps ON ps.id = pi.session_id
+             JOIN skills s ON s.id = pi.skill_id JOIN pillars p ON p.id = s.pillar_id
+             LEFT JOIN exercises e ON e.id = pi.exercise_id LEFT JOIN challenges c ON c.id = pi.challenge_id
+             WHERE ps.user_id = :uid AND ps.status = 'done' AND ps.session_date >= :f
+             ORDER BY ps.session_date, ps.slot, ps.id, pi.position",
+            ['uid' => $userId, 'f' => $fromDate]
+        ));
+    }
+
+    public function earStats(int $userId, string $fromUtc): array
+    {
+        return array_map(static fn (array $r): array => [
+            'exercise_type' => (string) $r['exercise_type'], 'item_key' => (string) $r['item_key'],
+            'answers' => (int) $r['answers'], 'correct' => (int) $r['correct'],
+        ], $this->rows(
+            'SELECT exercise_type, item_key, COUNT(*) AS answers, SUM(correct) AS correct
+             FROM ear_answers WHERE user_id = :uid AND answered_at >= :f
+             GROUP BY exercise_type, item_key ORDER BY exercise_type, item_key',
+            ['uid' => $userId, 'f' => $fromUtc]
+        ));
+    }
+
+    public function firstSessionDate(int $userId): ?string
+    {
+        $r = $this->rows('SELECT MIN(session_date) AS d FROM practice_sessions WHERE user_id = :uid', ['uid' => $userId])[0]['d'] ?? null;
+        return $r === null ? null : (string) $r;
+    }
+
     public function lessonBySlug(string $slug): ?array
     {
         $r = $this->rows("SELECT id, slug, title, summary FROM lessons WHERE slug = :s AND status = 'published'", ['s' => $slug])[0] ?? null;

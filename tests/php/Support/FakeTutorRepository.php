@@ -28,6 +28,10 @@ final class FakeTutorRepository implements TutorRepository
     public array $sessions = [];
     /** @var array<int,array<string,mixed>> */
     public array $recent = [];
+    /** @var array<int,array<string,mixed>> */
+    public array $items = [];
+    /** @var array<int,array<string,mixed>> */
+    public array $ear = [];
     private int $nextId = 1;
 
     public function catalog(): Catalog
@@ -89,6 +93,22 @@ final class FakeTutorRepository implements TutorRepository
     public function recentPractice(int $userId, int $limit): array
     {
         return array_slice($this->recent, 0, $limit);
+    }
+
+    public function itemHistory(int $userId, string $fromDate): array
+    {
+        return array_values(array_filter($this->items, static fn (array $i): bool => $i['session_date'] >= $fromDate));
+    }
+
+    public function earStats(int $userId, string $fromUtc): array
+    {
+        return $this->ear;
+    }
+
+    public function firstSessionDate(int $userId): ?string
+    {
+        $dates = array_column($this->sessions, 'session_date');
+        return $dates === [] ? null : min($dates);
     }
 
     public function lessonBySlug(string $slug): ?array

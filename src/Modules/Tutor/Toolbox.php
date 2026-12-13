@@ -91,6 +91,11 @@ final class Toolbox
                 ]],
             ],
             [
+                'name' => 'practice_analysis',
+                'description' => 'Analyses the learner\'s last four weeks from their own data: sessions finished against the plan, minutes, focus balance against the plan\'s pillar weights, exercise results over time (tempo and accuracy against targets), ear-training accuracy, skills due for review or ready for an assessment, items often left unfinished, the next lessons, and suggestions that quote the numbers behind them.',
+                'input_schema' => ['type' => 'object', 'properties' => new \stdClass()],
+            ],
+            [
                 'name' => 'find_lessons',
                 'description' => 'The app\'s published lessons in curriculum order with the learner\'s progress, the skills each teaches and its link. Optionally only one pillar.',
                 'input_schema' => ['type' => 'object', 'properties' => [
@@ -135,6 +140,7 @@ final class Toolbox
                 'check_widgets' => $this->checkWidgets(self::strList($input, 'widgets')),
                 'learner_profile' => $this->profile($user, $nowUtc),
                 'recent_practice' => $this->recentPractice((int) $user['id'], isset($input['limit']) && is_int($input['limit']) ? $input['limit'] : 5),
+                'practice_analysis' => $this->analysis($user, $nowUtc),
                 'find_lessons' => $this->findLessons((int) $user['id'], isset($input['pillar']) ? self::str($input, 'pillar', true) : null),
                 'lesson_authoring_guide' => $this->authoringGuide(),
                 'save_draft_lesson' => $this->saveDraft((int) $user['id'], $conversationId, self::str($input, 'lesson_file')),
@@ -234,6 +240,40 @@ final class Toolbox
         ];
     }
 
+    /** @param array<string,mixed> $user @return array<string,mixed> */
+    public function analysis(array $user, DateTimeImmutable $nowUtc): array
+    {
+        $userId = (int) $user['id'];
+        $tz = DashboardService::timezone((string) ($user['timezone'] ?? ''));
+        $today = $nowUtc->setTimezone($tz)->format('Y-m-d');
+        $start = PracticeAnalysis::periodStart($today);
+        $weekMasks = [];
+        for ($w = 0; $w < PracticeAnalysis::WEEKS; $w++) {
+            $monday = \App\Modules\Practice\WeekPlan::addDays($start, 7 * $w);
+            $m = $this->repo->weekMask($userId, $monday);
+            if ($m !== null) {
+                $weekMasks[$monday] = $m;
+            }
+        }
+        $pillars = [];
+        foreach ($this->repo->pillars() as $p) {
+            $pillars[(string) $p['code']] = (string) $p['name'];
+        }
+        $fromUtc = (new DateTimeImmutable($start . ' 00:00:00', $tz))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        return PracticeAnalysis::build(
+            $today,
+            $this->repo->plan($userId),
+            $weekMasks,
+            $this->repo->firstSessionDate($userId),
+            $this->repo->sessionsBetween($userId, $start, $today),
+            $this->repo->skills($userId),
+            $this->repo->itemHistory($userId, $start),
+            $this->repo->earStats($userId, $fromUtc),
+            $this->repo->lessons($userId),
+            $pillars,
+        );
+    }
+
     /**
      * @param string[] $tags
      * @return array<string,mixed>
@@ -273,7 +313,7 @@ final class Toolbox
                 'reflection' => $s['reflection_md'],
                 'items' => array_map(static fn (array $i): array => array_filter([
                     'exercise' => $i['title'], 'skill' => $i['skill'], 'done' => $i['completed'] === 1,
-                    'result' => $i['result_value'] === null ? null : $i['result_value'] . ' (' . $i['measure'] . ')', 'notes' => $i['notes'],
+                    'result' => self::result($i['result_value'], $i['measure']), 'notes' => $i['notes'],
                 ], static fn ($v): bool => $v !== null), $s['items']),
             ], static fn ($v): bool => $v !== null);
         }
@@ -333,6 +373,20 @@ final class Toolbox
             'would_still_be_a_draft_because' => array_values(array_filter($r['draftReasons'], static fn (string $s): bool => $s !== 'Marked status: draft')),
             'note' => 'Saved as a draft. Give the learner the link; it stays a draft until a person reviews it and adds it to content/.',
         ];
+    }
+
+    private static function result(?string $value, string $measure): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+        $v = str_contains($value, '.') ? rtrim(rtrim($value, '0'), '.') : $value;
+        return match ($measure) {
+            'bpm' => $v . ' BPM',
+            'accuracy' => $v . '%',
+            'minutes' => $v . ' minutes',
+            default => $v,
+        };
     }
 
     /** @return string[] */
