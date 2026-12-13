@@ -12,6 +12,8 @@ final class FakePracticeRepository implements PracticeRepository
 {
     /** @var array<int,array<string,mixed>> */
     public array $plans = [];
+    /** @var array<int,array<string,int>> user id => week start => mask */
+    public array $weeks = [];
     /** @var array<int,array<string,mixed>> id => session row */
     public array $sessions = [];
     /** @var array<int,array<string,mixed>> id => item row */
@@ -47,6 +49,30 @@ final class FakePracticeRepository implements PracticeRepository
     public function savePlan(int $userId, int $daysMask): void
     {
         $this->plans[$userId] = ['days_mask' => $daysMask, 'sessions_per_day' => 3, 'session_minutes' => 30, 'created_at' => '2026-12-01 08:00:00'];
+    }
+
+    public function weekMasks(int $userId, string $from, string $to): array
+    {
+        return array_filter($this->weeks[$userId] ?? [], static fn (string $w): bool => $w >= $from && $w <= $to, ARRAY_FILTER_USE_KEY);
+    }
+
+    public function saveWeek(int $userId, string $weekStart, ?int $daysMask): void
+    {
+        if ($daysMask === null) {
+            unset($this->weeks[$userId][$weekStart]);
+        } else {
+            $this->weeks[$userId][$weekStart] = $daysMask;
+        }
+    }
+
+    public function dropUnstarted(int $userId, array $dates): void
+    {
+        foreach ($this->sessions as $id => $s) {
+            if ($s['user_id'] === $userId && in_array($s['session_date'], $dates, true) && $s['status'] === 'planned' && $s['started_at'] === null) {
+                unset($this->sessions[$id]);
+                $this->items = array_filter($this->items, static fn (array $i): bool => $i['session_id'] !== $id);
+            }
+        }
     }
 
     public function pillars(): array

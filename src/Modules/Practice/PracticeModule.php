@@ -58,11 +58,30 @@ final class PracticeModule implements Module
             if ($user === null) {
                 return Response::redirect('/login');
             }
-            $error = $service->savePlan((int) $user['id'], $request->post['days'] ?? []);
+            $error = $service->savePlan((int) $user['id'], $request->post['days'] ?? [], PracticeService::today($user, $this->now()));
             $services->session->set(self::FLASH, $error === null
                 ? ['ok' => true, 'message' => 'Practice days saved.']
                 : ['ok' => false, 'message' => $error]);
             return Response::redirect('/practice' . ($error === null ? '' : '#plan'));
+        });
+
+        $router->post('/practice/week', function (Request $request) use ($services, $service): Response {
+            $user = $services->auth->user();
+            if ($user === null) {
+                return Response::redirect('/login');
+            }
+            $which = $request->post['week'] ?? null;
+            $reset = ($request->post['reset'] ?? '') === '1';
+            $error = $service->saveWeek($user, $this->now(), $which, $request->post['days'] ?? [], $reset);
+            $what = $which === 'next' ? 'Next week' : 'This week';
+            $services->session->set(self::FLASH, $error === null
+                ? ['ok' => true, 'message' => $reset
+                    ? $what . ' is back to your usual days.'
+                    : ($which === 'next'
+                        ? 'Next week\'s days are saved. Your usual days stay as they are.'
+                        : 'This week\'s days are saved. The sessions still owed this week are shared out over the days left.')]
+                : ['ok' => false, 'message' => $error]);
+            return Response::redirect('/practice#weeks');
         });
 
         $router->post('/practice/today', function (Request $request) use ($services, $service): Response {

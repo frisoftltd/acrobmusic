@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Read-only check of the practice planner against the real database: confirms migration 004 is applied,
+ * Read-only check of the practice planner against the real database: confirms migrations 004 and 006 are applied,
  * builds the planner's candidates for a user (skills, levels, lessons, practice so far), plans a sample
  * practice day without saving it, and spells every backing track in all twelve keys of the day.
  * Usage: php bin/check-practice.php <email or username>
@@ -49,6 +49,7 @@ try {
     $uid = (int) $uid;
 
     $check((bool) $pdo->query("SHOW TABLES LIKE 'practice_plans'")->fetchColumn(), 'table practice_plans exists (migration 004)');
+    $check((bool) $pdo->query("SHOW TABLES LIKE 'practice_weeks'")->fetchColumn(), 'table practice_weeks exists (migration 006)');
     $cols = array_column($pdo->query('SHOW COLUMNS FROM practice_sessions')->fetchAll(), 'Field');
     $check(array_diff(['slot', 'focus_pillar_id', 'key_root'], $cols) === [], 'practice_sessions has slot, focus_pillar_id, key_root');
 

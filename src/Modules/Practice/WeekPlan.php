@@ -135,6 +135,64 @@ final class WeekPlan
         return $out;
     }
 
+    /**
+     * The focus of the sessions still to come this week, after what is already done or made.
+     *
+     * $target is the week's share (from allocate). $have counts the sessions per pillar that are done
+     * this week or already made for today or later; a session missed on an earlier day is not in it,
+     * so its pillar is still owed. The days left share out what is owed: every owed pillar gets a turn
+     * before any pillar gets a second one, a pillar is never planned more often than there are days
+     * left (so it never repeats on a day), and spare sessions go to the pillar furthest behind its share.
+     * At the start of a week this gives exactly layout().
+     *
+     * @param array<string,int> $target pillar code => sessions this week, in priority order
+     * @param array<string,int> $have pillar code => sessions done or made
+     * @param int[] $days day indexes still to plan, in order
+     * @return array<int,array<int,string>> day index => [slot 1..n => pillar code]
+     */
+    public static function rebalance(array $target, array $have, array $days, int $perDay = self::SESSIONS_PER_DAY): array
+    {
+        $days = array_values($days);
+        $n = count($days);
+        if ($n === 0 || $target === []) {
+            return [];
+        }
+        $order = array_keys($target);
+        $chosen = array_fill_keys($order, 0);
+        for ($k = 0; $k < $n * $perDay; $k++) {
+            $best = null;
+            $bestScore = null;
+            foreach ($order as $p) {
+                if ($chosen[$p] >= $n) {
+                    continue;
+                }
+                $t = max(1, $target[$p]);
+                $owed = $target[$p] - ($have[$p] ?? 0) - $chosen[$p];
+                // Owed pillars first, the most owed (as a share of its target) first; then the one furthest behind.
+                $score = $owed > 0 ? [1, $owed / $t] : [0, -((($have[$p] ?? 0) + $chosen[$p]) / $t)];
+                if ($bestScore === null || $score > $bestScore) {
+                    $best = $p;
+                    $bestScore = $score;
+                }
+            }
+            if ($best === null) {
+                break;
+            }
+            $chosen[$best]++;
+        }
+        $sequence = [];
+        foreach ($order as $p) {
+            for ($i = 0; $i < $chosen[$p]; $i++) {
+                $sequence[] = $p;
+            }
+        }
+        $out = array_fill_keys($days, []);
+        foreach ($sequence as $i => $p) {
+            $out[$days[$i % $n]][intdiv($i, $n) + 1] = $p;
+        }
+        return $out;
+    }
+
     /** Day index 0 (Monday) to 6 (Sunday) of a Y-m-d date. */
     public static function dayIndex(string $ymd): int
     {

@@ -123,6 +123,101 @@ final class PracticeRoutesTest extends TestCase
         $this->assertCount(3, $this->repo->sessions);
     }
 
+    public function testThisWeekCanHaveItsOwnDays(): void
+    {
+        $this->signIn();
+        $this->post('/practice/plan', ['days' => ['0', '2', '4']]);
+        $this->get('/practice'); // Monday's sessions are made
+        $this->assertCount(3, $this->repo->sessions);
+
+        // Busy Monday: this week becomes Tue, Thu, Sat. Monday's unstarted sessions go.
+        $res = $this->post('/practice/week', ['week' => 'this', 'days' => ['1', '3', '5']]);
+        $this->assertSame('/practice#weeks', $res->headers['Location']);
+        $this->assertSame(['2026-12-14' => 0b0101010], $this->repo->weeks[7]);
+        $this->assertSame(0b0010101, $this->repo->plans[7]['days_mask'], 'the usual days stay');
+        $this->assertSame([], $this->repo->sessions);
+        $page = $this->get('/practice')->body;
+        $this->assertStringContainsString('This week&#039;s days are saved', $page);
+        $this->assertStringContainsString('Changed', $page);
+        $this->assertStringContainsString('Practise anyway', $page);
+        $this->assertSame([], $this->repo->sessions);
+
+        // Tuesday: today's sessions are made from the week's days.
+        $this->now = '2026-12-15 06:00:00';
+        $this->get('/practice');
+        $this->assertCount(3, $this->repo->sessions);
+        $this->assertSame('soloing', array_values($this->repo->sessions)[0]['focus']);
+
+        // Back to the usual days: Tuesday's sessions are not started, and Tuesday is no longer a practice day.
+        $this->post('/practice/week', ['week' => 'this', 'reset' => '1']);
+        $this->assertSame([], $this->repo->weeks[7]);
+        $this->assertSame([], $this->repo->sessions);
+    }
+
+    public function testStartedSessionsStayWhenADayIsRemoved(): void
+    {
+        $this->signIn();
+        $this->post('/practice/plan', ['days' => ['0', '2', '4']]);
+        $this->get('/practice');
+        $this->post('/practice/session/1/start', []);
+        $this->post('/practice/week', ['week' => 'this', 'days' => ['2', '4', '6']]);
+        $this->assertSame([1], array_keys($this->repo->sessions));
+    }
+
+    public function testMissedSessionsMoveToTheDaysLeft(): void
+    {
+        $this->signIn();
+        $this->post('/practice/plan', ['days' => ['0', '2', '4']]);
+        // Monday is never opened. On Wednesday the six pillars are shared over Wednesday and Friday.
+        $this->now = '2026-12-16 06:00:00';
+        $page = $this->get('/practice')->body;
+        $this->assertStringContainsString('Not practised', $page);
+        $wed = array_column($this->repo->sessions, 'focus');
+        $this->assertCount(3, array_unique($wed));
+        $this->assertSame('soloing', $wed[0]);
+        foreach ($this->repo->sessions as $id => $sess) {
+            $this->repo->sessions[$id]['status'] = 'done'; // Wednesday practised
+        }
+        $this->now = '2026-12-18 06:00:00';
+        $this->get('/practice');
+        $all = array_column($this->repo->sessions, 'focus');
+        sort($all);
+        $this->assertSame(['ear', 'fretboard', 'harmony', 'scales_modes', 'soloing', 'styles'], $all);
+    }
+
+    public function testNextWeekAndAWeekOff(): void
+    {
+        $this->signIn();
+        $this->post('/practice/plan', ['days' => ['0', '2', '4']]);
+        $this->post('/practice/week', ['week' => 'next', 'days' => ['5', '6']]);
+        $this->assertSame(['2026-12-21' => 0b1100000], $this->repo->weeks[7]);
+        $this->assertCount(0, $this->repo->sessions, 'this week is not touched');
+
+        // A week off: no days at all.
+        $this->post('/practice/week', ['week' => 'this', 'days' => []]);
+        $this->assertSame(0, $this->repo->weeks[7]['2026-12-14']);
+        $page = $this->get('/practice')->body;
+        $this->assertStringContainsString('of 0', $page);
+        $this->assertSame([], $this->repo->sessions);
+
+        $this->assertStringContainsString('Choose this week or next week.', $this->flashAfter(['week' => 'last', 'days' => ['0']]));
+        $this->assertSame([], $this->repo->sessions);
+    }
+
+    public function testAWeekNeedsAPlanFirst(): void
+    {
+        $this->signIn();
+        $this->assertStringContainsString('Choose your usual practice days first.', $this->flashAfter(['week' => 'this', 'days' => ['0']]));
+        $this->assertSame([], $this->repo->weeks);
+    }
+
+    /** @param array<string,mixed> $post */
+    private function flashAfter(array $post): string
+    {
+        $this->post('/practice/week', $post);
+        return html_entity_decode($this->get('/practice')->body, ENT_QUOTES);
+    }
+
     public function testLoggingUpdatesTheSessionAndSkillProgress(): void
     {
         $this->signIn();

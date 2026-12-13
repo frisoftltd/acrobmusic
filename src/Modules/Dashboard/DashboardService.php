@@ -119,7 +119,8 @@ final class DashboardService
                 (int) $plan['days_mask'],
                 $today,
                 400,
-                (new DateTimeImmutable($plan['created_at'], new DateTimeZone('UTC')))->setTimezone($tz)->format('Y-m-d')
+                (new DateTimeImmutable($plan['created_at'], new DateTimeZone('UTC')))->setTimezone($tz)->format('Y-m-d'),
+                $plan['weeks'] ?? []
             );
         return [
             'empty' => $none,

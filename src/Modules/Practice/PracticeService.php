@@ -54,26 +54,128 @@ final class PracticeService
     // ---------- the plan ----------
 
     /**
+     * Saves the usual practice days. Unstarted sessions left on days that are no longer practice days
+     * this week (from today on) are removed; the days left share out the week again.
+     *
      * @param mixed $days posted day indexes
      * @return string|null error message, null when saved
      */
-    public function savePlan(int $userId, mixed $days): ?string
+    public function savePlan(int $userId, mixed $days, ?string $today = null): ?string
     {
-        if (!is_array($days)) {
-            $days = [];
+        $mask = WeekPlan::mask(self::dayIndexes($days));
+        if (!WeekPlan::validMask($mask)) {
+            return 'Choose between 3 and 5 practice days.';
         }
+        $old = $this->repo->plan($userId);
+        $this->repo->savePlan($userId, $mask);
+        if ($old !== null && $today !== null) {
+            $weekStart = WeekPlan::weekStart($today);
+            if (!isset($this->repo->weekMasks($userId, $weekStart, $weekStart)[$weekStart])) {
+                $this->dropRemoved($userId, $today, (int) $old['days_mask'], $mask);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Sets the practice days of this week or next week only, or with $reset goes back to the usual days.
+     * Any number of days is allowed, none for a week off.
+     *
+     * @param array<string,mixed> $user
+     * @param mixed $days posted day indexes
+     * @return string|null error message, null when saved
+     */
+    public function saveWeek(array $user, DateTimeImmutable $nowUtc, mixed $which, mixed $days, bool $reset): ?string
+    {
+        $uid = (int) $user['id'];
+        $plan = $this->repo->plan($uid);
+        if ($plan === null) {
+            return 'Choose your usual practice days first.';
+        }
+        if ($which !== 'this' && $which !== 'next') {
+            return 'Choose this week or next week.';
+        }
+        $today = self::today($user, $nowUtc);
+        $weekStart = WeekPlan::weekStart($today);
+        if ($which === 'next') {
+            $weekStart = WeekPlan::addDays($weekStart, 7);
+        }
+        $old = $this->repo->weekMasks($uid, $weekStart, $weekStart)[$weekStart] ?? (int) $plan['days_mask'];
+        $mask = $reset ? (int) $plan['days_mask'] : WeekPlan::mask(self::dayIndexes($days));
+        $this->repo->saveWeek($uid, $weekStart, $reset ? null : $mask);
+        $this->dropRemoved($uid, max($today, $weekStart), $old, $mask);
+        return null;
+    }
+
+    /** Removes unstarted sessions from $from to the end of its week on days that $old had and $new has not. */
+    private function dropRemoved(int $userId, string $from, int $old, int $new): void
+    {
+        $end = WeekPlan::addDays(WeekPlan::weekStart($from), 6);
+        $dates = [];
+        for ($d = $from; $d <= $end; $d = WeekPlan::addDays($d, 1)) {
+            if (WeekPlan::isPlanDay($old, $d) && !WeekPlan::isPlanDay($new, $d)) {
+                $dates[] = $d;
+            }
+        }
+        if ($dates !== []) {
+            $this->repo->dropUnstarted($userId, $dates);
+        }
+    }
+
+    /** @return int[] valid posted day indexes 0..6, without repeats */
+    private static function dayIndexes(mixed $days): array
+    {
         $idx = [];
-        foreach ($days as $d) {
+        foreach (is_array($days) ? $days : [] as $d) {
             if (is_string($d) && preg_match('/^[0-6]$/D', $d) === 1) {
                 $idx[] = (int) $d;
             }
         }
-        $mask = WeekPlan::mask(array_unique($idx));
-        if (!WeekPlan::validMask($mask)) {
-            return 'Choose between 3 and 5 practice days.';
+        return array_values(array_unique($idx));
+    }
+
+    /**
+     * Where this week stands: its practice days, its share per pillar, what is done or made, and the
+     * focus of every practice day still to come, rebalanced around anything missed.
+     *
+     * @param array<string,mixed>|null $plan
+     * @return array{start:string,mask:int,custom:bool,nextMask:int,nextCustom:bool,target:array<string,int>,have:array<string,int>,made:array<string,bool>,forecast:array<int,array<int,string>>,sessions:array<int,array<string,mixed>>}
+     */
+    private function weekState(int $uid, string $today, ?array $plan): array
+    {
+        $start = WeekPlan::weekStart($today);
+        $next = WeekPlan::addDays($start, 7);
+        $base = $plan['days_mask'] ?? WeekPlan::DEFAULT_MASK;
+        $weeks = $plan === null ? [] : $this->repo->weekMasks($uid, $start, $next);
+        $mask = $weeks[$start] ?? $base;
+        $codes = $this->pillarCodes();
+        $days = WeekPlan::days($mask);
+        $target = $days === [] ? [] : WeekPlan::allocate(count($days) * WeekPlan::SESSIONS_PER_DAY, $codes);
+        $sessions = $this->repo->sessionsBetween($uid, $start, WeekPlan::addDays($start, 6));
+        $have = [];
+        $made = [];
+        foreach ($sessions as $s) {
+            $date = (string) $s['session_date'];
+            $made[$date] = true;
+            $code = (string) ($s['focus'] ?? '');
+            if ($code !== '' && ($s['status'] === 'done' || ($date >= $today && $s['status'] !== 'abandoned'))) {
+                $have[$code] = ($have[$code] ?? 0) + 1;
+            }
         }
-        $this->repo->savePlan($userId, $mask);
-        return null;
+        $left = [];
+        foreach ($days as $i) {
+            $date = WeekPlan::addDays($start, $i);
+            if ($date >= $today && !isset($made[$date])) {
+                $left[] = $i;
+            }
+        }
+        return [
+            'start' => $start, 'mask' => $mask, 'custom' => isset($weeks[$start]),
+            'nextMask' => $weeks[$next] ?? $base, 'nextCustom' => isset($weeks[$next]),
+            'target' => $target, 'have' => $have, 'made' => $made,
+            'forecast' => WeekPlan::rebalance($target, $have, $left),
+            'sessions' => $sessions,
+        ];
     }
 
     // ---------- the overview page ----------
@@ -89,21 +191,24 @@ final class PracticeService
         $uid = (int) $user['id'];
         $today = self::today($user, $nowUtc);
         $plan = $this->repo->plan($uid);
-        $mask = $plan['days_mask'] ?? WeekPlan::DEFAULT_MASK;
+        $base = $plan['days_mask'] ?? WeekPlan::DEFAULT_MASK;
         $pillars = $this->pillarsByCode();
-        $layout = WeekPlan::layout($mask, array_keys($pillars));
+        $layout = WeekPlan::layout($base, array_keys($pillars));
 
-        if ($plan !== null && WeekPlan::isPlanDay($mask, $today)) {
-            $this->ensureDay($uid, $today, $layout[WeekPlan::dayIndex($today)] ?? []);
+        $w = $this->weekState($uid, $today, $plan);
+        $todayIdx = WeekPlan::dayIndex($today);
+        if ($plan !== null && isset($w['forecast'][$todayIdx])) {
+            $this->ensureDay($uid, $today, $w['forecast'][$todayIdx]);
+            $w = $this->weekState($uid, $today, $plan);
         }
+        $mask = $w['mask'];
 
         $tz = DashboardService::timezone((string) ($user['timezone'] ?? ''));
         $planStart = $plan === null ? $today
             : (new DateTimeImmutable($plan['created_at'], new DateTimeZone('UTC')))->setTimezone($tz)->format('Y-m-d');
-        $weekStart = WeekPlan::weekStart($today);
-        $weekEnd = WeekPlan::addDays($weekStart, 6);
+        $weekStart = $w['start'];
         $byDate = [];
-        foreach ($this->repo->sessionsBetween($uid, $weekStart, $weekEnd) as $s) {
+        foreach ($w['sessions'] as $s) {
             $byDate[(string) $s['session_date']][] = $s;
         }
         $week = [];
@@ -119,18 +224,18 @@ final class PracticeService
                     $minutesWeek += (int) $s['actual_minutes'];
                 }
             }
-            if ($sessions === [] && isset($layout[$i])) {
-                $before = $date < $planStart;
-                foreach ($layout[$i] as $slot => $code) {
-                    $past = $date < $today;
+            $note = null;
+            if ($sessions === [] && isset($w['forecast'][$i])) {
+                foreach ($w['forecast'][$i] as $slot => $code) {
                     $sessions[] = [
                         'id' => null, 'slot' => $slot, 'focus' => $code, 'focusName' => $pillars[$code]['name'] ?? $code,
                         'focusShort' => self::SHORT[$code] ?? ($pillars[$code]['name'] ?? $code),
-                        'status' => $before ? 'before' : ($past ? 'missed' : 'upcoming'),
-                        'statusLabel' => $before ? 'Before your plan' : ($past ? 'Not practised' : 'Planned'),
+                        'status' => 'upcoming', 'statusLabel' => 'Planned',
                         'href' => null, 'minutes' => null, 'key' => null,
                     ];
                 }
+            } elseif ($sessions === [] && WeekPlan::isPlanDay($mask, $date)) {
+                $note = $date < $planStart ? 'Before your plan' : ($date < $today ? 'Not practised' : null);
             }
             $week[] = [
                 'date' => $date,
@@ -138,8 +243,9 @@ final class PracticeService
                 'dayShort' => WeekPlan::DAY_SHORT[$i],
                 'label' => self::dateLabel($date),
                 'isToday' => $date === $today,
-                'isPlanDay' => isset($layout[$i]),
+                'isPlanDay' => WeekPlan::isPlanDay($mask, $date),
                 'sessions' => $sessions,
+                'note' => $note,
             ];
         }
 
@@ -150,20 +256,25 @@ final class PracticeService
 
         $since = WeekPlan::addDays($today, -400);
         $done = $this->repo->doneDates($uid, $since);
+        $weekMasks = $plan === null ? [] : $this->repo->weekMasks($uid, WeekPlan::weekStart($since), $weekStart);
         $perWeek = count(WeekPlan::days($mask)) * WeekPlan::SESSIONS_PER_DAY;
         return [
             'today' => $today,
             'todayLabel' => self::dateLabel($today, true),
             'hasPlan' => $plan !== null,
             'isPlanDay' => WeekPlan::isPlanDay($mask, $today),
-            'days' => WeekPlan::days($mask),
+            'days' => WeekPlan::days($base),
+            'weeks' => [
+                'this' => self::weekForm($weekStart, $w['mask'], $w['custom']),
+                'next' => self::weekForm(WeekPlan::addDays($weekStart, 7), $w['nextMask'], $w['nextCustom']),
+            ],
             'dayNames' => WeekPlan::DAY_NAMES,
             'blocks' => array_map(static fn (string $b): array => ['name' => Drills::BLOCK_NAMES[$b], 'minutes' => Drills::MINUTES[$b]], Drills::BLOCKS),
             'focusCounts' => $this->focusSummary($layout, $pillars),
             'week' => $week,
             'todaySessions' => $todaySessions,
             'stats' => [
-                'streak' => PlanStreak::current($done, $mask, $today, 400, $planStart),
+                'streak' => PlanStreak::current($done, $base, $today, 400, $planStart, $weekMasks),
                 'sessionsWeek' => $doneWeek,
                 'sessionsPlanned' => $perWeek,
                 'minutesWeek' => $minutesWeek,
@@ -174,25 +285,37 @@ final class PracticeService
         ];
     }
 
-    /** Starts a session on a day that is not a practice day ("practise anyway"). Returns the first session id. */
+    /**
+     * Starts sessions on a day that is not a practice day ("practise anyway"). They take what the week
+     * still owes, and the practice days after it share out the rest. Returns the first session id.
+     */
     public function extraDay(array $user, DateTimeImmutable $nowUtc): ?int
     {
         $uid = (int) $user['id'];
         $today = self::today($user, $nowUtc);
         $plan = $this->repo->plan($uid);
-        $mask = $plan['days_mask'] ?? WeekPlan::DEFAULT_MASK;
-        $layout = WeekPlan::layout($mask, $this->pillarCodes());
-        $i = WeekPlan::dayIndex($today);
-        $focus = $layout[$i] ?? null;
-        if ($focus === null) {
-            // A rest day: borrow the focus of the next practice day.
-            for ($k = 1; $k <= 7 && $focus === null; $k++) {
-                $focus = $layout[($i + $k) % 7] ?? null;
-            }
+        $w = $this->weekState($uid, $today, $plan);
+        $target = $w['target'];
+        if ($target === []) {
+            // A week off: use the share of a usual week.
+            $base = $plan['days_mask'] ?? WeekPlan::DEFAULT_MASK;
+            $target = WeekPlan::allocate(count(WeekPlan::days($base)) * WeekPlan::SESSIONS_PER_DAY, $this->pillarCodes());
         }
-        $this->ensureDay($uid, $today, $focus ?? []);
+        $i = WeekPlan::dayIndex($today);
+        $focus = $w['forecast'][$i] ?? (WeekPlan::rebalance($target, $w['have'], [$i])[$i] ?? []);
+        $this->ensureDay($uid, $today, $focus);
         $first = $this->repo->sessionsOn($uid, $today)[0] ?? null;
         return $first === null ? null : (int) $first['id'];
+    }
+
+    /** @return array{start:string,label:string,days:int[],custom:bool} */
+    private static function weekForm(string $start, int $mask, bool $custom): array
+    {
+        return [
+            'start' => $start,
+            'label' => self::dateLabel($start) . ' to ' . self::dateLabel(WeekPlan::addDays($start, 6)),
+            'days' => WeekPlan::days($mask), 'custom' => $custom,
+        ];
     }
 
     /** @param array<int,string> $focus slot => pillar code */

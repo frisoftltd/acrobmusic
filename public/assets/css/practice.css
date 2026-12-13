@@ -32,8 +32,13 @@
 .plan-form legend { font-weight: 700; padding: 0 .35rem; }
 .day-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
 .day-picks label { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; cursor: pointer; }
+.day-picks abbr { text-decoration: none; }
 .day-picks input { flex: none; width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
 .plan-form .button { min-height: 2.75rem; }
+.week-forms { display: grid; gap: 1rem; margin-top: .75rem; }
+.week-forms .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.week-forms .tag { font-size: .8rem; font-weight: 600; color: var(--accent); margin-left: .35rem; }
+.wd-note { font-size: .85rem; }
 .block-list { list-style: none; display: grid; gap: .2rem; margin-bottom: .5rem; }
 .block-list li { display: flex; justify-content: space-between; gap: 1rem; }
 
@@ -112,11 +117,18 @@
   .week { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
   .week-day.is-rest { opacity: .8; }
   .wd-s { flex-direction: column; }
-  .day-picks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .day-picks { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+  .day-picks.short { grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); }
   .q-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .timer-blocks li { font-size: .85rem; }
 }
 
 @media (min-width: 64rem) {
+  .week-forms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
+
+/* Changing one week */
+.week-change summary { list-style: none; display: inline-flex; cursor: pointer; min-height: 2.75rem; align-items: center; }
+.week-change summary::-webkit-details-marker { display: none; }
+.week-change[open] summary { margin-bottom: .5rem; }

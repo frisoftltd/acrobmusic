@@ -43,6 +43,38 @@ final class PdoPracticeRepository implements PracticeRepository
         )->execute(['uid' => $userId, 'mask' => $daysMask]);
     }
 
+    public function weekMasks(int $userId, string $from, string $to): array
+    {
+        $out = [];
+        foreach ($this->rows('SELECT week_start, days_mask FROM practice_weeks WHERE user_id = :uid AND week_start BETWEEN :f AND :t', ['uid' => $userId, 'f' => $from, 't' => $to]) as $r) {
+            $out[(string) $r['week_start']] = (int) $r['days_mask'];
+        }
+        return $out;
+    }
+
+    public function saveWeek(int $userId, string $weekStart, ?int $daysMask): void
+    {
+        if ($daysMask === null) {
+            $this->db->pdo()->prepare('DELETE FROM practice_weeks WHERE user_id = :uid AND week_start = :w')
+                ->execute(['uid' => $userId, 'w' => $weekStart]);
+            return;
+        }
+        $this->db->pdo()->prepare(
+            'INSERT INTO practice_weeks (user_id, week_start, days_mask) VALUES (:uid, :w, :mask)
+             ON DUPLICATE KEY UPDATE days_mask = VALUES(days_mask)'
+        )->execute(['uid' => $userId, 'w' => $weekStart, 'mask' => $daysMask]);
+    }
+
+    public function dropUnstarted(int $userId, array $dates): void
+    {
+        $st = $this->db->pdo()->prepare(
+            "DELETE FROM practice_sessions WHERE user_id = :uid AND session_date = :d AND status = 'planned' AND started_at IS NULL"
+        );
+        foreach ($dates as $d) {
+            $st->execute(['uid' => $userId, 'd' => $d]);
+        }
+    }
+
     public function pillars(): array
     {
         return array_map(static fn (array $r): array => [

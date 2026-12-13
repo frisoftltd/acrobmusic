@@ -64,6 +64,59 @@ final class PracticePlanTest extends TestCase
         );
     }
 
+    public function testRebalanceAtTheStartOfAWeekIsTheLayout(): void
+    {
+        foreach ([0b0010101, 0b0001111, 0b0011111, 0b1100001, 0b1010101, 0b0000011, 0b0000001, 0b1111111] as $mask) {
+            $days = WeekPlan::days($mask);
+            $target = WeekPlan::allocate(count($days) * 3, self::PILLARS);
+            if (array_sum($target) === count($days) * 3) {
+                $this->assertSame(WeekPlan::layout($mask, self::PILLARS), WeekPlan::rebalance($target, [], $days), "mask {$mask}");
+            }
+        }
+    }
+
+    public function testMissedDaysAreSharedOutOverTheDaysLeft(): void
+    {
+        $target = WeekPlan::allocate(9, self::PILLARS); // Mon, Wed, Fri
+        // Monday missed: Wednesday and Friday give every pillar a turn before any gets a second.
+        $plan = WeekPlan::rebalance($target, [], [2, 4]);
+        $this->assertSame([2, 4], array_keys($plan));
+        $all = array_merge(...array_values($plan));
+        sort($all);
+        $want = self::PILLARS;
+        sort($want);
+        $this->assertSame($want, $all);
+        foreach ($plan as $day => $slots) {
+            $this->assertSame([1, 2, 3], array_keys($slots));
+            $this->assertCount(3, array_unique($slots), "day {$day} repeats a pillar");
+        }
+        $this->assertSame('soloing', $plan[2][1]);
+
+        // Monday done, Wednesday missed: Friday takes the most owed, soloing and harmony first.
+        $have = ['soloing' => 1, 'harmony' => 1, 'fretboard' => 1];
+        $fri = WeekPlan::rebalance($target, $have, [4])[4];
+        $this->assertSame([1 => 'scales_modes', 2 => 'ear', 3 => 'styles'], $fri);
+
+        // Everything already done: an extra day goes to the pillars furthest behind their share.
+        $done = $target;
+        $extra = WeekPlan::rebalance($target, $done, [5])[5];
+        $this->assertCount(3, array_unique($extra));
+        $this->assertSame([], WeekPlan::rebalance($target, [], []));
+        $this->assertSame([], WeekPlan::rebalance([], [], [1]));
+    }
+
+    public function testPlanStreakFollowsAWeekWithItsOwnDays(): void
+    {
+        $mwf = WeekPlan::DEFAULT_MASK;
+        // Week of 7 Dec moved to Tue, Thu, Sat and all three done; Mon 14 not done yet.
+        $weeks = ['2026-12-07' => 0b0101010];
+        $done = ['2026-12-08', '2026-12-10', '2026-12-12'];
+        $this->assertSame(3, PlanStreak::current($done, $mwf, '2026-12-14', 400, '2026-12-01', $weeks));
+        $this->assertSame(0, PlanStreak::current($done, $mwf, '2026-12-14', 400, '2026-12-01'), 'without the change Fri 11 was missed');
+        // A week off neither adds nor breaks.
+        $this->assertSame(1, PlanStreak::current(['2026-12-04'], $mwf, '2026-12-14', 400, '2026-11-30', ['2026-12-07' => 0]));
+    }
+
     public function testPlanStreakSkipsRestDays(): void
     {
         $mwf = WeekPlan::DEFAULT_MASK;

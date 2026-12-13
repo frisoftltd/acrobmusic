@@ -28,7 +28,7 @@ interface DashboardRepository
     /**
      * The weekly practice plan (build step 7), or null before one is chosen.
      *
-     * @return array{days_mask:int,created_at:string}|null created_at in UTC
+     * @return array{days_mask:int,created_at:string,weeks:array<string,int>}|null created_at in UTC; weeks = Monday => days of a week changed on its own
      */
     public function practicePlan(int $userId): ?array;
 

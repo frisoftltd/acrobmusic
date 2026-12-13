@@ -13,7 +13,7 @@ Stack: PHP 8.2+, MySQL 8 / MariaDB 10.6+, vanilla JavaScript (ES modules), HTML 
 | 4 | Interactive fretboard (`/fretboard`): any chord or scale in 17 roots and 5 tunings, sound, Find the note drill | Done |
 | 5 | Chord and scale visualization: CAGED, pentatonic and 3-notes-per-string positions and chord shapes on `/fretboard`; progressions in any key on `/progressions` | Done |
 | 6 | Lesson engine (`/lessons`): Markdown lessons in `content/` imported with `php bin/import-content.php`, embedded fretboards, chord shapes, playable phrases and backing tracks; completing a lesson moves its skills to Introduced. Lessons so far: 6 melodic soloing, 9 lead technique, 5 harmony, 3 scales and modes, 3 fretboard, 5 styles, 2 ear training | Done |
-| 7 | Practice planner and tracking (`/practice`): 3 to 5 practice days, three 30-minute sessions a day in four timed blocks (warm-up and technique, main focus, apply it over a backing track, review), every pillar each week weighted to soloing then harmony, a timer, metronome and ear quizzes, logging that moves skills to Practising, plan-aware streak and history | Done |
+| 7 | Practice planner and tracking (`/practice`): 3 to 5 practice days, three 30-minute sessions a day in four timed blocks (warm-up and technique, main focus, apply it over a backing track, review), every pillar each week weighted to soloing then harmony, a timer, metronome and ear quizzes, logging that moves skills to Practising, plan-aware streak and history; any week can have its own days and missed sessions move to the days left | Done |
 | 8 | AI tutor | Not started |
 | 9 | Full test pass of musical calculations | Not started |
 
@@ -28,7 +28,8 @@ php bin/verify-voicings.php                                                    #
 
 Existing databases from before step 7 also need `database/migrations/004_practice_planner.sql` once
 (the `practice_plans` table and the slot, focus and key columns of `practice_sessions`; `schema.sql` already has them).
-`php bin/check-practice.php <email or username>` checks it and plans a sample day without saving it.
+Flexible weeks (step 7b) need `database/migrations/006_practice_weeks.sql` once (the `practice_weeks` table; safe to re-run).
+`php bin/check-practice.php <email or username>` checks both and plans a sample day without saving it.
 
 `seed_reference.sql` holds verified theory reference data only (tunings, 33 chord types, 28 scales and modes,
 chord-to-scale options, 15 progressions, pillars and skills). It contains no lessons or placeholder content.

@@ -12,6 +12,19 @@ interface PracticeRepository
 
     public function savePlan(int $userId, int $daysMask): void;
 
+    /** @return array<string,int> week start (Monday, Y-m-d) => practice days of that week, for weeks starting between two dates */
+    public function weekMasks(int $userId, string $from, string $to): array;
+
+    /** Sets the practice days of one week, or with null goes back to the usual days. */
+    public function saveWeek(int $userId, string $weekStart, ?int $daysMask): void;
+
+    /**
+     * Deletes planned sessions on these dates that were never started (their items go with them).
+     *
+     * @param string[] $dates Y-m-d
+     */
+    public function dropUnstarted(int $userId, array $dates): void;
+
     /** @return array<int,array{id:int,code:string,name:string,priority:int}> in priority order */
     public function pillars(): array;
 

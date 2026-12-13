@@ -57,7 +57,7 @@ $st = $x['stats'];
 <?php endforeach; ?>
   </ol>
 <?php elseif (!$x['isPlanDay']): ?>
-  <p>Today is a rest day in your plan. Rest helps what you practised settle in.</p>
+  <p>Today is a rest day in your plan. Rest helps what you practised settle in. To make today a practice day instead, <a href="#weeks">change this week's days</a> below.</p>
   <form method="post" action="/practice/today">
     <?= $csrfField ?>
     <button type="submit" class="button">Practise anyway</button>
@@ -75,7 +75,7 @@ $st = $x['stats'];
     <li class="week-day<?= $d['isToday'] ? ' is-today' : '' ?><?= $d['isPlanDay'] ? '' : ' is-rest' ?>">
       <span class="wd-name"><abbr title="<?= e($d['dayName']) ?>"><?= e($d['dayShort']) ?></abbr> <span class="muted small"><?= e($d['label']) ?></span><?= $d['isToday'] ? ' <span class="here">Today</span>' : '' ?></span>
 <?php if ($d['sessions'] === []): ?>
-      <span class="muted small">Rest</span>
+      <span class="muted wd-note"><?= e($d['note'] ?? ($d['isPlanDay'] ? 'Practice day' : 'Rest')) ?></span>
 <?php else: ?>
       <ul class="wd-sessions">
 <?php foreach ($d['sessions'] as $s): ?>
@@ -93,16 +93,44 @@ $st = $x['stats'];
     </li>
 <?php endforeach; ?>
   </ol>
-  <p class="muted small">The focus of each session is fixed by your plan. What you practise in it is chosen on the day, from your skill levels and lessons at that moment.</p>
+  <p class="muted small">Each week every pillar gets its share of sessions, soloing first. If a day is missed, its sessions move to the practice days left that week. What you practise in a session is chosen on the day, from your skill levels and lessons at that moment.</p>
+<?php if ($x['hasPlan']): ?>
+  <details class="week-change" id="weeks"<?= !$x['isPlanDay'] || ($flash !== null && str_contains($flash['message'], 'week')) ? ' open' : '' ?>>
+    <summary class="button">Change this week or next week</summary>
+    <p class="muted small">Busy week? Pick different days for just that week. Your usual days stay the same. Any number of days works, and no days at all gives you a week off.</p>
+    <div class="week-forms">
+<?php foreach (['this' => 'This week', 'next' => 'Next week'] as $key => $title): $wk = $x['weeks'][$key]; ?>
+      <form method="post" action="/practice/week" class="plan-form">
+        <?= $csrfField ?>
+        <input type="hidden" name="week" value="<?= e($key) ?>">
+        <fieldset>
+          <legend><?= e($title) ?> <span class="muted small"><?= e($wk['label']) ?></span><?= $wk['custom'] ? '<span class="tag">Changed</span>' : '' ?></legend>
+          <div class="day-picks short">
+<?php foreach ($x['dayNames'] as $i => $name): ?>
+            <label><input type="checkbox" name="days[]" value="<?= e($i) ?>"<?= in_array($i, $wk['days'], true) ? ' checked' : '' ?>> <abbr title="<?= e($name) ?>"><?= e(substr($name, 0, 3)) ?></abbr></label>
+<?php endforeach; ?>
+          </div>
+        </fieldset>
+        <div class="actions">
+          <button type="submit" class="button primary-outline">Save <?= e(strtolower($title)) ?></button>
+<?php if ($wk['custom']): ?>
+          <button type="submit" class="button" name="reset" value="1">Back to my usual days</button>
+<?php endif; ?>
+        </div>
+      </form>
+<?php endforeach; ?>
+    </div>
+  </details>
+<?php endif; ?>
 </section>
 
 <div class="grid panels">
   <section class="card" aria-labelledby="h-plan" id="plan">
-    <h2 id="h-plan">Your plan</h2>
+    <h2 id="h-plan">Your usual plan</h2>
     <form method="post" action="/practice/plan" class="plan-form">
       <?= $csrfField ?>
       <fieldset>
-        <legend>Practice days (choose 3 to 5)</legend>
+        <legend>Usual practice days (choose 3 to 5)</legend>
         <div class="day-picks">
 <?php foreach ($x['dayNames'] as $i => $name): ?>
           <label><input type="checkbox" name="days[]" value="<?= e($i) ?>"<?= in_array($i, $x['days'], true) ? ' checked' : '' ?>> <?= e($name) ?></label>

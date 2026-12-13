@@ -88,7 +88,14 @@ final class PdoDashboardRepository implements DashboardRepository
     public function practicePlan(int $userId): ?array
     {
         $r = $this->rows('SELECT days_mask, created_at FROM practice_plans WHERE user_id = :uid', ['uid' => $userId])[0] ?? null;
-        return $r === null ? null : ['days_mask' => (int) $r['days_mask'], 'created_at' => (string) $r['created_at']];
+        if ($r === null) {
+            return null;
+        }
+        $weeks = [];
+        foreach ($this->rows('SELECT week_start, days_mask FROM practice_weeks WHERE user_id = :uid', ['uid' => $userId]) as $w) {
+            $weeks[(string) $w['week_start']] = (int) $w['days_mask'];
+        }
+        return ['days_mask' => (int) $r['days_mask'], 'created_at' => (string) $r['created_at'], 'weeks' => $weeks];
     }
 
     public function practiceTotals(int $userId, string $from, string $to): array
