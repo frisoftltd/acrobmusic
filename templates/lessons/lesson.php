@@ -23,6 +23,7 @@ $checksDone = count(array_filter($x['checks'], static fn (array $c): bool => $c[
 <?php else: ?>
     <span class="muted"><?= e($l['doneCount']) ?> of 8 sections done</span>
 <?php endif; ?>
+    · <a class="small" href="/tutor?lesson=<?= e(rawurlencode($l['slug'])) ?>">Ask the tutor about this lesson</a>
   </p>
   <ol class="section-dots" aria-label="Sections">
 <?php foreach ($x['sections'] as $s): ?>

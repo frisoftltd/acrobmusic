@@ -7,6 +7,7 @@ return [
     \App\Modules\Dashboard\DashboardModule::class,
     \App\Modules\Practice\PracticeModule::class,
     \App\Modules\Lessons\LessonsModule::class,
+    \App\Modules\Tutor\TutorModule::class,
     \App\Modules\Fretboard\FretboardModule::class,
     \App\Modules\Progressions\ProgressionsModule::class,
     \App\Modules\Library\LibraryModule::class,

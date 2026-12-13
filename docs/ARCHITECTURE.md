@@ -90,11 +90,18 @@ Items are chosen by a visible rule-based score (low level, overdue review, ear-t
 
 ## AI tutor
 
-Claude via the official Anthropic PHP SDK, model `claude-opus-5-5` by default (set in `.env`). Tools: `chord_notes`, `scale_notes`, `analyze_progression`, `user_progress`, `recent_reflections`, `save_draft_lesson`. It must use tools for note names, teaches by asking first, and never cites recordings as fact unless they come from lesson data. Token use is stored and capped daily.
+Module `src/Modules/Tutor`, pages under `/tutor`. Claude via the official Anthropic PHP SDK (`anthropic-ai/sdk`), model `claude-opus-5-5` by default (`ANTHROPIC_MODEL`), effort `medium` (`TUTOR_EFFORT`), server-side refusal fallback enabled. The key lives only in the server's `.env`.
+
+- **Theory always from tools.** `chord_notes`, `scale_notes`, `identify_chord`, `analyze_progression` run `TheoryTools` over the seeded chord, scale, chord-scale and progression tables. The system prompt tells the model never to state note names or spellings it did not get from a tool. `check_widgets` validates every `[[fretboard]]`, `[[chord]]`, `[[phrase]]` or `[[backing]]` line with the lesson engine's own validator before it is shown.
+- **Knows the learner.** `learner_profile` (levels per pillar, reviews due, lessons done, practice plan and this week), `recent_practice`, `find_lessons`. A conversation started from a lesson or practice session carries that context.
+- **Draft lessons.** `lesson_authoring_guide` and `save_draft_lesson`: the Markdown goes through `LessonFile::parse` (same checks as `bin/import-content.php`); valid drafts are stored as `lessons` rows with `source='ai'`, `status='draft'` (a DB constraint) plus `tutor_drafts`. They appear only under `/tutor/drafts` until you copy them into `content/` and import.
+- **Step loop.** Each `POST /tutor/c/{id}/step` makes one API call and, if the model asked for tools, runs them and stores the results; the page's script repeats until the answer is done (at most 10 calls per answer). Without JavaScript, Continue runs the whole loop in one request. History is append-only and thinking blocks are sent back unchanged; the stable system prompt and tools are cached.
+- **Spend guard.** `UsageGuard` estimates cost from each response's usage (cache reads and writes included) into `tutor_usage`, refuses new calls once the month's spend (UTC, all users) reaches `TUTOR_MONTHLY_BUDGET_USD` (default $20) or a user passes `TUTOR_DAILY_TOKEN_LIMIT` tokens today (default 2,000,000). Set a spend limit in the Anthropic Console too.
+- Check on a server: `php bin/check-tutor.php <user> [--ping]`.
 
 ## Database
 
-27 tables in eight groups (users; theory reference; curriculum; skills and mastery; practice; ear training; AI tutor; security: the sign-in throttle table `login_attempts`). See `database/schema.sql`. Constraints enforce: AI lessons are drafts, completed lessons have all eight sections, sessions are 30/45/60/90 minutes, practice items come from exactly one exercise or challenge, skills reference the right kind of item, levels 0-4.
+31 tables in eight groups (users; theory reference; curriculum; skills and mastery; practice; ear training; AI tutor; security: the sign-in throttle table `login_attempts`). See `database/schema.sql`. Constraints enforce: AI lessons are drafts, completed lessons have all eight sections, sessions are 30/45/60/90 minutes, practice items come from exactly one exercise or challenge, skills reference the right kind of item, levels 0-4.
 
 Tested on MariaDB 10.11; not yet run on MySQL 8.
 

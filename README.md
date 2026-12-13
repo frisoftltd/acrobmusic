@@ -14,7 +14,7 @@ Stack: PHP 8.2+, MySQL 8 / MariaDB 10.6+, vanilla JavaScript (ES modules), HTML 
 | 5 | Chord and scale visualization: CAGED, pentatonic and 3-notes-per-string positions and chord shapes on `/fretboard`; progressions in any key on `/progressions` | Done |
 | 6 | Lesson engine (`/lessons`): Markdown lessons in `content/` imported with `php bin/import-content.php`, embedded fretboards, chord shapes, playable phrases and backing tracks; completing a lesson moves its skills to Introduced. Lessons so far: 6 melodic soloing, 9 lead technique, 5 harmony, 3 scales and modes, 3 fretboard, 5 styles, 2 ear training | Done |
 | 7 | Practice planner and tracking (`/practice`): 3 to 5 practice days, three 30-minute sessions a day in four timed blocks (warm-up and technique, main focus, apply it over a backing track, review), every pillar each week weighted to soloing then harmony, a timer, metronome and ear quizzes, logging that moves skills to Practising, plan-aware streak and history; any week can have its own days and missed sessions move to the days left | Done |
-| 8 | AI tutor | Not started |
+| 8 | AI tutor (`/tutor`): Claude with the app's theory engine as tools, so note names, chord spellings, scale choices and Roman numerals come from the seeded tables; it reads your skill levels, lessons, practice plan and recent sessions, shows fretboards, chord shapes and phrases in its answers, can be opened from any lesson or practice session, and writes draft lessons that stay unpublished until you review them. Needs `ANTHROPIC_API_KEY` in `.env`; a monthly budget and a daily token limit cap spend (migration 007, `php bin/check-tutor.php`) | Done |
 | 9 | Full test pass of musical calculations | Not started |
 
 ## Database

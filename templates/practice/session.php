@@ -23,6 +23,7 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
 <?php else: ?>
   <p class="muted">Four timed blocks, <?= e($x['plannedMinutes']) ?> minutes. Start the timer, play each block, then tick what you did and log the session at the bottom.</p>
 <?php endif; ?>
+  <p class="small"><a href="/tutor?session=<?= e($x['id']) ?>">Ask the tutor about this session</a></p>
 <?php if ($flash !== null): ?>
   <div class="flash <?= $flash['ok'] ? 'flash-done' : 'flash-error' ?>" role="status" id="log-result">
     <p><?= e($flash['message']) ?></p>

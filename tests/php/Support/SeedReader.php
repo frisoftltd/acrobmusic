@@ -69,6 +69,21 @@ final class SeedReader
         return $out;
     }
 
+    /** @return array<string,array<int,array{scale:string,preference:int,context:string}>> chord code => choices, best first */
+    public static function chordScaleOptions(): array
+    {
+        $block = self::block('INSERT INTO chord_scale_options', 'INSERT INTO progressions');
+        preg_match_all("/'([^']+)'(?: AS chord)?,\\s*'([^']+)'(?: AS scale)?,\\s*(\\d+)(?: AS rank_no)?,\\s*'((?:[^']|'')*)'/", $block, $m, PREG_SET_ORDER);
+        $out = [];
+        foreach ($m as $r) {
+            $out[$r[1]][] = ['scale' => $r[2], 'preference' => (int) $r[3], 'context' => str_replace("''", "'", $r[4])];
+        }
+        foreach ($out as &$list) {
+            usort($list, static fn (array $a, array $b): int => $a['preference'] <=> $b['preference']);
+        }
+        return $out;
+    }
+
     /** @return array<string,array{code:string,name:string,steps:array<int,array{deg:string,q:string,beats:int}>}> keyed by code */
     public static function progressions(): array
     {
