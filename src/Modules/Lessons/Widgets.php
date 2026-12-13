@@ -31,7 +31,9 @@ use InvalidArgumentException;
  * "|" marks a bar line and is only there for reading. h, p, s = hammer-on, pull-off, slide into the note;
  * bTARGET = bend up to the pitch of fret TARGET; pbTARGET = pre-bend (bent before it is picked); r = release
  * the bend back to the fretted pitch; ~ = vibrato; m = palm mute; * = a chromatic note outside the scale and chord.
- * picking=alternate|economy adds a pick stroke (down or up) to every picked note.
+ * picking=alternate|economy adds a pick stroke (down or up) to every picked note. feel=swing plays eighth notes
+ * swung (the "and" of each beat lands two thirds of the way through it), as swing and shuffle are written.
+ * quiz=yes hides the frets, labels and chord names until the reader presses "Show the answer" (ear training).
  * Every other note must belong to the scale or to the chord sounding at that moment.
  */
 final class Widgets
@@ -40,7 +42,7 @@ final class Widgets
     private const ATTRS = [
         'fretboard' => ['root', 'chord', 'scale', 'position', 'frets', 'tones', 'labels', 'caption'],
         'chord' => ['root', 'chord', 'voicing', 'fret', 'caption'],
-        'phrase' => ['root', 'scale', 'chords', 'bpm', 'notes', 'picking', 'caption'],
+        'phrase' => ['root', 'scale', 'chords', 'bpm', 'notes', 'picking', 'feel', 'quiz', 'caption'],
         'backing' => ['progression', 'key', 'tempo', 'caption'],
     ];
     private const PICKING = ['alternate', 'economy'];
@@ -288,6 +290,14 @@ final class Widgets
         if ($picking !== null && !in_array($picking, self::PICKING, true)) {
             throw new InvalidArgumentException('picking= must be one of: ' . implode(', ', self::PICKING));
         }
+        $quiz = $a['quiz'] ?? 'no';
+        if (!in_array($quiz, ['yes', 'no'], true)) {
+            throw new InvalidArgumentException('quiz= must be yes or no');
+        }
+        $feel = $a['feel'] ?? 'straight';
+        if (!in_array($feel, ['straight', 'swing'], true)) {
+            throw new InvalidArgumentException('feel= must be straight or swing');
+        }
         $chords = isset($a['chords']) ? self::phraseChords($a['chords'], $c) : [];
         $scaleTones = [];
         foreach (Speller::spell($root, $scale['formula']) as $t) {
@@ -509,13 +519,15 @@ final class Widgets
             'tones' => self::comp($ch['root'], $ch['type']['formula']),
         ], $chords);
         $noteCount = count($noteIdx);
-        $pickText = $picking !== null ? ', ' . $picking . ' picking' : '';
+        $pickText = ($picking !== null ? ', ' . $picking . ' picking' : '') . ($feel === 'swing' ? ', swing feel' : '');
         return [
             'type' => 'phrase',
-            'title' => $chords !== [] ? implode(' · ', array_unique(array_column($chordModels, 'symbol'))) : $scaleLabel,
-            'detail' => $scaleLabel . ', ' . $noteCount . ' notes, ' . self::beatsText($total) . $pickText,
+            'title' => $quiz === 'yes' ? 'Ear quiz' : ($chords !== [] ? implode(' · ', array_unique(array_column($chordModels, 'symbol'))) : $scaleLabel),
+            'detail' => $quiz === 'yes' ? 'Listen first; the answers are hidden' : $scaleLabel . ', ' . $noteCount . ' notes, ' . self::beatsText($total) . $pickText,
+            'quiz' => $quiz === 'yes',
             'bpm' => $bpm,
             'picking' => $picking,
+            'swing' => $feel === 'swing',
             'totalBeats' => $total,
             'events' => array_values($events),
             'chords' => $chordModels,

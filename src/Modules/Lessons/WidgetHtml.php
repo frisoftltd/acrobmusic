@@ -30,9 +30,11 @@ final class WidgetHtml
                 . '<p class="muted small lw-summary">' . e($m['summary']) . '</p>' . $caption
                 . '<p class="small"><a href="' . e($m['href']) . '">All shapes on the fretboard</a></p></figure>',
             'phrase' => $open . $head
-                . '<div class="lw-tab">' . TabSvg::render($m, 'Tab: ' . $m['title']) . '</div>'
-                . self::controls($n, (int) $m['bpm'], 'Play phrase', true) . $caption
-                . '<details class="small"><summary>The notes in words</summary><ol>'
+                . '<div class="lw-tab' . (($m['quiz'] ?? false) ? ' lw-quiz' : '') . '">' . TabSvg::render($m, 'Tab: ' . $m['title']) . '</div>'
+                . self::controls($n, (int) $m['bpm'], 'Play phrase', true)
+                . (($m['quiz'] ?? false) ? '<p class="lw-reveal" hidden><button type="button" class="button secondary lw-show">Show the answer</button></p>' : '')
+                . $caption
+                . '<details class="small lw-words"><summary>The notes in words</summary><ol>'
                 . implode('', array_map(static fn (string $s): string => '<li>' . e($s) . '</li>', TabSvg::describe($m)))
                 . '</ol></details></figure>',
             'backing' => $open . $head
