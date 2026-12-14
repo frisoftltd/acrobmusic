@@ -194,7 +194,9 @@ final class PracticeAnalysis
             'ear_training' => $earOut,
             'next_lessons' => $next,
         ];
-        $a['suggestions'] = self::suggestions($a);
+        $tagged = self::taggedSuggestions($a);
+        $a['suggestions'] = array_column($tagged, 1);
+        $a['suggestion_tags'] = array_column($tagged, 0);
         return $a;
     }
 
@@ -208,64 +210,73 @@ final class PracticeAnalysis
      * Suggestions in the order to act on them. Each one quotes the data behind it.
      *
      * @param array<string,mixed> $a
-     * @return string[] Markdown
+     * @return array<int,array{0:string,1:string}> [topic tag, Markdown]: plan, none, reviews, trend, assess, balance, ear, unfinished, lesson
      */
-    public static function suggestions(array $a): array
+    public static function taggedSuggestions(array $a): array
     {
         $out = [];
         if (!$a['has_plan']) {
-            $out[] = 'Choose your practice days on [Practice](/practice). Everything here works better once there is a plan to measure against.';
+            $out[] = ['plan', 'Choose your practice days on [Practice](/practice). Everything here works better once there is a plan to measure against.'];
         }
         if ($a['sessions_done'] === 0) {
-            $out[] = 'There are no finished practice sessions in the last four weeks yet. Start with today\'s first session on [Practice](/practice) and log it; the next analysis will have real numbers.';
+            $out[] = ['none', 'There are no finished practice sessions in the last four weeks yet. Start with today\'s first session on [Practice](/practice) and log it; the next analysis will have real numbers.'];
         } elseif ($a['plan_kept_percent'] !== null && $a['plan_kept_percent'] < 60 && $a['sessions_planned_so_far'] >= 6) {
-            $out[] = "You finished {$a['sessions_done']} of the {$a['sessions_planned_so_far']} sessions your plan asked for ({$a['plan_kept_percent']}%). A plan you keep beats a bigger one you miss: "
-                . ($a['plan_days'] > WeekPlan::MIN_DAYS ? 'try ' . WeekPlan::MIN_DAYS . ' days a week, or give a busy week its own days on [Practice](/practice).' : 'give a busy week its own days on [Practice](/practice), and on a short day finish at least one session.');
+            $out[] = ['plan', "You finished {$a['sessions_done']} of the {$a['sessions_planned_so_far']} sessions your plan asked for ({$a['plan_kept_percent']}%). A plan you keep beats a bigger one you miss: "
+                . ($a['plan_days'] > WeekPlan::MIN_DAYS ? 'try ' . WeekPlan::MIN_DAYS . ' days a week, or give a busy week its own days on [Practice](/practice).' : 'give a busy week its own days on [Practice](/practice), and on a short day finish at least one session.')];
         }
         if ($a['reviews_due'] !== []) {
             $names = array_map(static fn (array $s): string => "[{$s['skill']}](/skills/{$s['code']})", array_slice($a['reviews_due'], 0, 4));
             $n = count($a['reviews_due']);
-            $out[] = ($n === 1 ? '1 skill is' : "{$n} skills are") . ' due for review: ' . implode(', ', $names) . ($n > 4 ? ' and more' : '') . '. Reviews keep a level once it is earned, so do these first.';
+            $out[] = ['reviews', ($n === 1 ? '1 skill is' : "{$n} skills are") . ' due for review: ' . implode(', ', $names) . ($n > 4 ? ' and more' : '') . '. Reviews keep a level once it is earned, so do these first.'];
         }
         foreach ($a['exercise_trends'] as $t) {
             $unit = $t['measure'] === 'bpm' ? ' BPM' : '%';
             $fmt = static fn (float $v): string => rtrim(rtrim(number_format($v, 1, '.', ''), '0'), '.');
             if ($t['trend'] === 'falling') {
-                $out[] = "**{$t['exercise']}** went from {$fmt($t['first'])}{$unit} to {$fmt($t['latest'])}{$unit}. Before pushing again, play it a few times at a level where it is clean, then build back up.";
+                $out[] = ['trend', "**{$t['exercise']}** went from {$fmt($t['first'])}{$unit} to {$fmt($t['latest'])}{$unit}. Before pushing again, play it a few times at a level where it is clean, then build back up."];
             } elseif ($t['reached_target']) {
-                $out[] = "**{$t['exercise']}** reached its target ({$fmt($t['best'])}{$unit}, target {$fmt((float) $t['target'])}{$unit}). Take the assessment on the [{$t['skill']}](/skills/{$t['code']}) page to move the skill up.";
+                $out[] = ['trend', "**{$t['exercise']}** reached its target ({$fmt($t['best'])}{$unit}, target {$fmt((float) $t['target'])}{$unit}). Take the assessment on the [{$t['skill']}](/skills/{$t['code']}) page to move the skill up."];
             } elseif ($t['target'] !== null && $t['results'] >= 2) {
-                $out[] = $t['measure'] === 'bpm'
+                $out[] = ['trend', $t['measure'] === 'bpm'
                     ? "**{$t['exercise']}**: best {$fmt($t['best'])} BPM, target {$fmt((float) $t['target'])} BPM ({$t['trend']}). Play it a little under your best until it is clean three times in a row, then raise the metronome by about 4 BPM."
-                    : "**{$t['exercise']}**: best {$fmt($t['best'])}%, target {$fmt((float) $t['target'])}% ({$t['trend']}). Slow down until you are right almost every time, then speed up.";
+                    : "**{$t['exercise']}**: best {$fmt($t['best'])}%, target {$fmt((float) $t['target'])}% ({$t['trend']}). Slow down until you are right almost every time, then speed up."];
             }
         }
         // An exercise result already says what to do for its skill (keep building, or take the assessment).
         $covered = array_column(array_filter($a['exercise_trends'], static fn (array $t): bool => $t['target'] !== null), 'code');
         foreach ($a['ready_for_assessment'] as $s) {
             if (!in_array($s['code'], $covered, true)) {
-                $out[] = "You have practised [{$s['skill']}](/skills/{$s['code']}) {$s['practised']} times at Practising. Try its assessment to reach Proficient.";
+                $out[] = ['assess', "You have practised [{$s['skill']}](/skills/{$s['code']}) {$s['practised']} times at Practising. Try its assessment to reach Proficient."];
             }
         }
         $total = array_sum(array_column($a['focus_balance'], 'sessions'));
         if ($total >= 6) {
             foreach ($a['focus_balance'] as $b) {
                 if ($b['expected'] - $b['sessions'] >= 1.5) {
-                    $out[] = "{$b['pillar']} was the main focus of {$b['sessions']} of your {$total} sessions ({$b['share_percent']}%); the plan gives it {$b['plan_percent']}%. Sessions you miss move to the days left in the week, so finishing a week's last days catches it up.";
+                    $out[] = ['balance', "{$b['pillar']} was the main focus of {$b['sessions']} of your {$total} sessions ({$b['share_percent']}%); the plan gives it {$b['plan_percent']}%. Sessions you miss move to the days left in the week, so finishing a week's last days catches it up."];
                 }
             }
         }
         foreach (array_slice(array_filter($a['ear_training'], static fn (array $e): bool => $e['correct_percent'] < 75), 0, 2) as $e) {
-            $out[] = "Ear training: you get **{$e['item']}** right {$e['correct_percent']}% of the time ({$e['answers']} answers). Sing it before you answer, and compare it with a song you know that uses it.";
+            $out[] = ['ear', "Ear training: you get **{$e['item']}** right {$e['correct_percent']}% of the time ({$e['answers']} answers). Sing it before you answer, and compare it with a song you know that uses it."];
         }
         foreach ($a['often_unfinished'] as $s) {
-            $out[] = "Items for [{$s['skill']}](/skills/{$s['code']}) were left unfinished {$s['unfinished']} of {$s['items']} times. If they are too long or too hard, play a shorter part slower, and write what got in the way in the session notes.";
+            $out[] = ['unfinished', "Items for [{$s['skill']}](/skills/{$s['code']}) were left unfinished {$s['unfinished']} of {$s['items']} times. If they are too long or too hard, play a shorter part slower, and write what got in the way in the session notes."];
         }
         if ($a['next_lessons'] !== []) {
             $l = $a['next_lessons'][0];
-            $out[] = ($l['status'] === 'in_progress' ? 'Finish the lesson ' : 'Next lesson: ') . "[{$l['title']}]({$l['link']}) ({$l['pillar']}).";
+            $out[] = ['lesson', ($l['status'] === 'in_progress' ? 'Finish the lesson ' : 'Next lesson: ') . "[{$l['title']}]({$l['link']}) ({$l['pillar']})."];
         }
         return $out;
+    }
+
+    /**
+     * @param array<string,mixed> $a
+     * @return string[] Markdown
+     */
+    public static function suggestions(array $a): array
+    {
+        return array_column(self::taggedSuggestions($a), 1);
     }
 
     public static function earLabel(string $type, string $key): string

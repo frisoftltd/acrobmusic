@@ -71,13 +71,19 @@ final class CoachWriter
             'transpose' => $this->transposeAnswer($calls, $results),
             'progress' => $this->progressAnswer($results),
             'advice' => $this->adviceAnswer($results),
+            'method' => $this->methodAnswer($question, $results),
             'recent' => $this->recentAnswer($results),
             'lessons', 'other' => $this->lessonsAnswer($lower, $results, $intent, $lesson),
             default => [],
         };
-        if (!in_array($intent, ['lessons', 'other', 'thanks', 'progress', 'advice', 'recent'], true)) {
+        if (!in_array($intent, ['lessons', 'other', 'thanks', 'progress', 'advice', 'recent', 'method'], true)) {
             foreach ($this->glossary($lower) as $g) {
                 $parts[] = "**{$g[1]}.** {$g[2]}";
+            }
+            // A clear question about how to practise it gets the first tips too.
+            foreach (PracticeMethod::topics($question, 2) as $id) {
+                $topic = PracticeMethod::TOPICS[$id];
+                $parts[] = "**{$topic['title']}:**\n" . implode("\n", array_map(static fn (string $a): string => '- ' . $a, array_slice($topic['advice'], 0, 3)));
             }
         }
         if ($notes !== []) {
@@ -406,6 +412,47 @@ final class CoachWriter
         return $out;
     }
 
+    /**
+     * Advice on how to practise, for the topics in the question, followed by what the learner's own data says about them.
+     *
+     * @param array<int,mixed> $results
+     * @return string[]
+     */
+    private function methodAnswer(string $question, array $results): array
+    {
+        $ids = PracticeMethod::topics($question) ?: ['efficiency'];
+        $a = self::find($results, 'suggestions');
+        $p = self::find($results, 'pillars');
+        $out = [];
+        $tags = [];
+        foreach ($ids as $id) {
+            $topic = PracticeMethod::TOPICS[$id];
+            $out[] = "### {$topic['title']}\n\n" . implode("\n", array_map(static fn (string $x): string => '- ' . $x, $topic['advice']));
+            $tags = array_merge($tags, $topic['data']);
+        }
+        $mine = [];
+        $plan = is_array($p['practice_plan'] ?? null) ? $p['practice_plan'] : null;
+        if ($plan !== null && array_intersect($tags, ['plan']) !== []) {
+            $mine[] = 'Your plan: ' . count($plan['usual_days']) . ' days a week (' . self::list($plan['usual_days']) . "), {$plan['sessions_per_day']} sessions of {$plan['session_minutes']} minutes. This week you have finished {$plan['this_week_sessions_done']}.";
+        }
+        if ($a !== null) {
+            foreach ($a['suggestions'] as $i => $text) {
+                if (count($mine) < 4 && in_array($a['suggestion_tags'][$i] ?? '', $tags, true)) {
+                    $mine[] = $text;
+                }
+            }
+            if ($mine === [] && $a['sessions_done'] > 0) {
+                $mine[] = "In the last four weeks you finished {$a['sessions_done']} sessions ({$a['minutes']} minutes)"
+                    . ($a['plan_kept_percent'] !== null ? ", {$a['plan_kept_percent']}% of what your plan asked for" : '') . '.';
+            }
+        }
+        if ($mine !== []) {
+            $out[] = "### In your practice\n\n" . implode("\n", array_map(static fn (string $x): string => '- ' . $x, $mine));
+        }
+        $out[] = 'Ask "How am I doing?" for the full analysis of your last four weeks, or ask about any chord, scale or progression.';
+        return $out;
+    }
+
     /** @param array<int,mixed> $results @return string[] */
     private function recentAnswer(array $results): array
     {
@@ -469,6 +516,10 @@ final class CoachWriter
             }
         }
         usort($matches, static fn (array $a, array $b): int => $b[0] <=> $a[0]);
+        foreach (PracticeMethod::topics($lower) as $id) {
+            $topic = PracticeMethod::TOPICS[$id];
+            $out[] = "**{$topic['title']}:**\n" . implode("\n", array_map(static fn (string $a): string => '- ' . $a, array_slice($topic['advice'], 0, 3)));
+        }
         if ($matches !== []) {
             $out[] = 'Lessons on this:' . "\n" . implode("\n", array_map(static fn (array $x): string => "- [{$x[1]['title']}]({$x[1]['link']}) ({$x[1]['learner_status']}): {$x[1]['summary']}", array_slice($matches, 0, 4)));
         } elseif ($intent === 'lessons' && isset($r['lessons'])) {
@@ -484,6 +535,17 @@ final class CoachWriter
     }
 
     // ---- helpers ----------------------------------------------------------------------------------
+
+    /** True when the text asks about one of the explained ideas (guide tones, modes, bends...). */
+    public static function explains(string $text): bool
+    {
+        foreach (self::GLOSSARY as $g) {
+            if (preg_match($g[0], mb_strtolower($text)) === 1) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /** @return array<int,array{0:string,1:string,2:string,3:string[]}> */
     private function glossary(string $lower): array
@@ -546,6 +608,7 @@ final class CoachWriter
             . "- **Naming notes**: \"What chord is C E G Bb?\"\n"
             . "- **Progressions**: \"ii-V-I in Bb\", \"12-bar blues in A\", \"Analyse Dm7 G7 Cmaj7 in C\", then \"and in F?\"\n"
             . "- **Your progress**: \"How am I doing?\", \"What should I work on next?\", \"How did my last session go?\"\n"
+            . "- **How to practise**: \"How can I practise more efficiently?\", \"I feel stuck\", \"How do I play faster?\", \"How do I learn the fretboard?\", \"My solos sound like scales\", \"I keep losing motivation\"\n"
             . "- **Ideas and lessons**: \"What are guide tones?\", \"Is there a lesson on bends?\"";
     }
 }

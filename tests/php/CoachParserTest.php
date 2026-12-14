@@ -47,6 +47,11 @@ final class CoachParserTest extends TestCase
             'lessons' => ['Is there a lesson on bends?', 'lessons', [['find_lessons', []]]],
             'anything else' => ['What is a guide tone?', 'other', [['find_lessons', []]]],
             'thanks' => ['thanks!', 'thanks', []],
+            'practice efficiency' => ['what to do to be efficient with my practice', 'method', [['practice_analysis', []], ['learner_profile', []]]],
+            'misspelt' => ['how to be more eficient', 'method', [['practice_analysis', []], ['learner_profile', []]]],
+            'plateau' => ['I feel stuck as an intermediate player', 'method', [['practice_analysis', []], ['learner_profile', []]]],
+            'general' => ['how do I get better at guitar', 'method', [['practice_analysis', []], ['learner_profile', []]]],
+            'a lesson, not advice' => ['Is there a lesson on muting?', 'lessons', [['find_lessons', []]]],
         ];
     }
 
@@ -57,6 +62,38 @@ final class CoachParserTest extends TestCase
         $r = (new CoachParser(SeedCatalog::get()))->read($q);
         $this->assertSame($intent, $r['intent']);
         $this->assertSame($calls, array_map(static fn (array $c): array => [$c['name'], $c['input']], $r['calls']));
+    }
+
+    /** @return array<string,array{0:string,1:string[]}> */
+    public static function methodQuestions(): array
+    {
+        return [
+            ['what to do to be efficient with my practice', ['efficiency']],
+            ['how can i play faster', ['speed']],
+            ['I keep forgetting scales', ['memory']],
+            ['how long should I practise each day', ['routine']],
+            ["I don't feel like practising", ['motivation']],
+            ['how do I learn the notes on the fretboard', ['fretboard']],
+            ['my solos sound like running scales', ['improvisation']],
+            ['how to stay in time', ['timing']],
+            ['string noise when I bend', ['muting']],
+            ['my chord changes are slow', ['chords']],
+            ['do I need music theory', ['theory']],
+            ['how to play with feeling', ['expression']],
+            ['I get nervous playing in front of people', ['jamming']],
+            ['too many things to learn', ['overwhelm']],
+            ['am I too old to get good', ['expectations']],
+            ['how to read tab', ['reading']],
+            ["I'm not motivatd", ['motivation']],
+            ['any tips?', []],
+        ];
+    }
+
+    /** @param string[] $topics */
+    #[DataProvider('methodQuestions')]
+    public function testFindsThePracticeTopic(string $q, array $topics): void
+    {
+        $this->assertSame($topics, \App\Modules\Tutor\PracticeMethod::topics($q));
     }
 
     public function testAFollowUpMovesTheLastQuestionToAnotherKey(): void

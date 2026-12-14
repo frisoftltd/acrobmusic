@@ -88,6 +88,11 @@ final class CoachParser
         if (!$theory && (preg_match(self::RECENT, $lower) === 1 || ($context === 'practice_session' && preg_match('/\b(this session|how did|went|go)\b/', $lower) === 1))) {
             return ['intent' => 'recent', 'calls' => [self::call('recent_practice', ['limit' => 3])], 'notes' => []];
         }
+        // How to practise: efficiency, routine, speed, plateaus, motivation, timing, fretboard, technique...
+        // An idea the glossary explains ("what is a guide tone?") needs a clear practice phrase to count as a practice question.
+        if (!$theory && preg_match(self::LESSON, $lower) !== 1 && PracticeMethod::topics($t, CoachWriter::explains($t) ? 2 : 1) !== []) {
+            return ['intent' => 'method', 'calls' => [self::call('practice_analysis'), self::call('learner_profile')], 'notes' => []];
+        }
         if (!$theory && preg_match(self::ADVICE, $lower) === 1) {
             return ['intent' => 'advice', 'calls' => [self::call('practice_analysis'), self::call('learner_profile')], 'notes' => []];
         }
@@ -166,6 +171,10 @@ final class CoachParser
         }
         if (preg_match(self::LESSON, $lower) === 1) {
             return ['intent' => 'lessons', 'calls' => [self::call('find_lessons')], 'notes' => []];
+        }
+        // A general question about practising or learning ("how do I get better?") gets practice advice with the learner's data.
+        if (PracticeMethod::isGeneral($t)) {
+            return ['intent' => 'method', 'calls' => [self::call('practice_analysis'), self::call('learner_profile')], 'notes' => []];
         }
         // Anything else: look for lessons and explanations that match its words.
         return ['intent' => 'other', 'calls' => [self::call('find_lessons')], 'notes' => []];

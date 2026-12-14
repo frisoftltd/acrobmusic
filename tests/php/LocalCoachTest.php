@@ -114,6 +114,18 @@ final class LocalCoachTest extends TestCase
         $this->assertStringNotContainsString('three-note-melodies', $a);
     }
 
+    public function testAnswersHowToPractiseWithTheLearnersOwnData(): void
+    {
+        $this->repo->plan = ['days_mask' => 0b0010101, 'sessions_per_day' => 3, 'session_minutes' => 30];
+        $this->repo->sessions[] = ['session_date' => '2026-12-07', 'slot' => 1, 'status' => 'done', 'focus' => 'soloing', 'key_root' => 'C', 'actual_minutes' => 30];
+        $a = $this->ask('what to do to be efficient with my practice');
+        $this->assertStringContainsString('### Getting more from each practice session', $a);
+        $this->assertStringContainsString('**One clear goal per block.**', $a);
+        $this->assertStringContainsString('### In your practice', $a);
+        $this->assertStringContainsString('Your plan: 3 days a week (Monday, Wednesday and Friday), 3 sessions of 30 minutes.', $a);
+        $this->assertStringNotContainsString("I am the app's built-in coach", $a);
+    }
+
     public function testExplainsWhatItCanDoWhenItCannotRead(): void
     {
         $this->assertStringContainsString("I am the app's built-in coach.", $this->ask('Tell me a joke'));
