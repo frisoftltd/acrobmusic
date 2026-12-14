@@ -15,7 +15,7 @@ Stack: PHP 8.2+, MySQL 8 / MariaDB 10.6+, vanilla JavaScript (ES modules), HTML 
 | 6 | Lesson engine (`/lessons`): Markdown lessons in `content/` imported with `php bin/import-content.php`, embedded fretboards, chord shapes, playable phrases and backing tracks; completing a lesson moves its skills to Introduced. Lessons so far: 6 melodic soloing, 9 lead technique, 5 harmony, 3 scales and modes, 3 fretboard, 5 styles, 2 ear training | Done |
 | 7 | Practice planner and tracking (`/practice`): 3 to 5 practice days, three 30-minute sessions a day in four timed blocks (warm-up and technique, main focus, apply it over a backing track, review), every pillar each week weighted to soloing then harmony, a timer, metronome and ear quizzes, logging that moves skills to Practising, plan-aware streak and history; any week can have its own days and missed sessions move to the days left | Done |
 | 8 | Tutor (`/tutor`): by default a built-in coach that runs on the server with no outside AI. It spells chords, scales, modes and progressions with the theory engine (with fretboards, chord shapes and backing tracks), names chords from notes, explains common ideas and finds lessons, and analyses your last four weeks of practice (sessions against the plan, focus balance, tempo and accuracy trends, ear-training accuracy, reviews due) into suggestions. Optional `TUTOR_ENGINE=claude` uses Claude instead (needs `ANTHROPIC_API_KEY`, monthly budget and daily token limit). Migration 007, `php bin/check-tutor.php` | Done |
-| 9 | Full test pass of musical calculations | Not started |
+| 9 | Tests (`/tests`): a theory test for every chord, arpeggio, scale, mode, progression and fretboard skill (10 multiple-choice questions generated fresh from the theory engine each time, pass mark 80%), ear tests with sound for intervals, chord qualities, progressions and melody notes, and a playing check with measurable targets for all 135 skills. One pass makes a skill Proficient; a second pass 7+ days later, one of them a playing check, makes it Mastered (review every 30 days; a failed review drops it to Proficient). `php bin/sync-assessments.php`, `php bin/check-tests.php` | Done |
 
 ## Database
 
@@ -55,6 +55,13 @@ php bin/check-dashboard.php you@example.com
 `php bin/create-user.php --reset` changes the password of an existing email, and `php bin/create-user.php --set-username <email>` sets or changes a username (3 to 40 letters, digits, dots, underscores or hyphens, no `@`; stored lowercase). The sign-in form accepts either the email or the username. The password prompt is hidden and needs a Linux terminal, so run it on the server.
 
 PHP tests need no database: `composer install`, then `vendor/bin/phpunit`.
+
+## Tests (step 9)
+
+```
+php bin/sync-assessments.php            # writes the tests to the assessments table (safe to re-run; run after adding skills)
+php bin/check-tests.php you@example.com # every test is set up and generates sound questions from the real theory data
+```
 
 ## Theory checks
 

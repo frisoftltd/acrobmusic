@@ -176,4 +176,12 @@ final class FakeLibraryRepository implements LibraryRepository
     {
         return $this->lessons[$skillId] ?? [];
     }
+
+    /** @var array<int,array<int,array{code:string,kind:string,attempts:int,passes:int,best:?int}>> skill id => tests */
+    public array $tests = [];
+
+    public function testsForSkill(int $userId, int $skillId): array
+    {
+        return $this->tests[$skillId] ?? [];
+    }
 }

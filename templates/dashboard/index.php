@@ -115,6 +115,7 @@ $lib = $d['library'];
 <?php endforeach; ?>
     </ul>
 <?php endif; ?>
+    <p class="small"><a href="/tests">Open the tests</a></p>
   </section>
 
   <section class="card" aria-labelledby="h-ear">

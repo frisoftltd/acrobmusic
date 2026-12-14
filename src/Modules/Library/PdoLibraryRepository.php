@@ -153,4 +153,20 @@ final class PdoLibraryRepository implements LibraryRepository
             ['sid' => $skillId]
         );
     }
+
+    public function testsForSkill(int $userId, int $skillId): array
+    {
+        return array_map(static fn (array $r): array => [
+            'code' => (string) $r['code'], 'kind' => (string) $r['kind'], 'attempts' => (int) $r['attempts'],
+            'passes' => (int) $r['passes'], 'best' => $r['best'] === null ? null : (int) $r['best'],
+        ], $this->rows(
+            "SELECT a.code, a.kind, COUNT(aa.id) AS attempts, COALESCE(SUM(aa.passed), 0) AS passes, MAX(aa.score) AS best
+             FROM assessments a
+             LEFT JOIN assessment_attempts aa ON aa.assessment_id = a.id AND aa.user_id = :uid AND aa.finished_at IS NOT NULL
+             WHERE a.skill_id = :sid
+             GROUP BY a.id, a.code, a.kind
+             ORDER BY FIELD(a.kind, 'quiz', 'ear', 'performance')",
+            ['uid' => $userId, 'sid' => $skillId]
+        ));
+    }
 }

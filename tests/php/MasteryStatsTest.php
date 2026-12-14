@@ -57,7 +57,7 @@ final class MasteryStatsTest extends TestCase
         $this->assertSame(['done', 'done', 'current', 'todo', 'todo'], array_column($ladder, 'state'));
         $this->assertSame('Pass one mastery assessment.', $ladder[3]['rule']);
         $this->assertSame(
-            'Pass a second time 7 or more days later, one of the two being applied (performance or challenge).',
+            'Pass again 7 or more days later, one of the two passes being a playing check.',
             $ladder[4]['rule']
         );
         $this->assertSame(['current', 'todo', 'todo', 'todo', 'todo'], array_column(MasteryLevel::ladder(MasteryLevel::NotStarted), 'state'));

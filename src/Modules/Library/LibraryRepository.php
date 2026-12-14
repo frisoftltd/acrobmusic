@@ -49,4 +49,11 @@ interface LibraryRepository
 
     /** Published lessons that teach or practise the skill. @return array<int,array{title:string,summary:?string,role:string}> */
     public function lessonsForSkill(int $skillId): array;
+
+    /**
+     * The skill's tests (build step 9) with the user's results.
+     *
+     * @return array<int,array{code:string,kind:string,attempts:int,passes:int,best:?int}>
+     */
+    public function testsForSkill(int $userId, int $skillId): array;
 }

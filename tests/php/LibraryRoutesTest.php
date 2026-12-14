@@ -202,4 +202,17 @@ final class LibraryRoutesTest extends TestCase
             $this->assertStringNotContainsString(' onclick=', $body, $uri);
         }
     }
+
+    public function testASkillPageListsItsTests(): void
+    {
+        $this->session->set('uid', 7);
+        $this->library->tests[1] = [
+            ['code' => 'theory-chord-maj', 'kind' => 'quiz', 'attempts' => 2, 'passes' => 1, 'best' => 90],
+            ['code' => 'play-chord-maj', 'kind' => 'performance', 'attempts' => 0, 'passes' => 0, 'best' => null],
+        ];
+        $res = $this->get($this->app(), '/skills/chord-maj');
+        $this->assertSame(200, $res->status);
+        $this->assertStringContainsString('<a href="/tests/theory-chord-maj">Theory test</a><span class="badge done">Passed</span>', $res->body);
+        $this->assertStringContainsString('<a href="/tests/play-chord-maj">Playing check</a><span class="muted">Not taken yet</span>', $res->body);
+    }
 }

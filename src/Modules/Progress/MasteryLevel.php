@@ -34,7 +34,7 @@ enum MasteryLevel: int
             self::Introduced => 'Complete a lesson for the skill, with its self-assessment.',
             self::Practising => '3 or more practice items on 2 or more different days.',
             self::Proficient => 'Pass one mastery assessment.',
-            self::Mastered => 'Pass a second time 7 or more days later, one of the two being applied (performance or challenge).',
+            self::Mastered => 'Pass again 7 or more days later, one of the two passes being a playing check.',
         };
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Library;
 
+use App\Modules\Assessments\AssessmentCatalog;
 use App\Modules\Fretboard\FretboardService;
 use App\Modules\Progressions\ProgressionsService;
 use App\Modules\Progress\MasteryLevel;
@@ -183,6 +184,13 @@ final class LibraryService
             'ladderNote' => MasteryLevel::LADDER_NOTE,
             'lessons' => $lessons,
             'lessonsMessage' => $lessons === [] ? self::NO_LESSONS : null,
+            'tests' => array_map(static fn (array $t): array => [
+                'label' => AssessmentCatalog::kindLabel($t['kind']),
+                'href' => '/tests/' . rawurlencode($t['code']),
+                'result' => $t['passes'] > 0 ? 'Passed' . ($t['passes'] > 1 ? ' ' . $t['passes'] . ' times' : '')
+                    : ($t['attempts'] > 0 ? 'Best ' . (int) $t['best'] . '% so far' : 'Not taken yet'),
+                'passed' => $t['passes'] > 0,
+            ], $this->repo->testsForSkill($userId, (int) $skill['id'])),
             'detail' => $detail,
         ];
     }

@@ -149,6 +149,20 @@ $d = $k['detail'];
   <?= $partial('ladder', ['ladder' => $k['ladder'], 'note' => $k['ladderNote']]) ?>
 </section>
 
+<section class="card" aria-labelledby="h-tests">
+  <h2 id="h-tests">Tests</h2>
+<?php if ($k['tests'] === []): ?>
+  <p class="empty">No tests are set up for this skill yet.</p>
+<?php else: ?>
+  <p class="muted">Passing a test makes the skill Proficient; a second pass 7 or more days later, one of them the playing check, makes it Mastered.</p>
+  <ul class="rows">
+<?php foreach ($k['tests'] as $t): ?>
+    <li><a href="<?= e($t['href']) ?>"><?= e($t['label']) ?></a><span class="<?= $t['passed'] ? 'badge done' : 'muted' ?>"><?= e($t['result']) ?></span></li>
+<?php endforeach; ?>
+  </ul>
+<?php endif; ?>
+</section>
+
 <section class="card" aria-labelledby="h-lessons">
   <h2 id="h-lessons">Lessons</h2>
 <?php if ($k['lessonsMessage'] !== null): ?>
