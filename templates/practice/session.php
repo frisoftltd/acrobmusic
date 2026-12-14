@@ -21,7 +21,17 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
 <?php if ($done): ?>
   <p><span class="badge done">Logged</span> <span class="muted"><?= e($x['actualMinutes']) ?> minutes practised.</span></p>
 <?php else: ?>
-  <p class="muted">Four timed blocks, <?= e($x['plannedMinutes']) ?> minutes. Start the timer, play each block, then tick what you did and log the session at the bottom.</p>
+  <p class="muted">Four timed blocks, <?= e($x['plannedMinutes']) ?> minutes.</p>
+  <details class="small session-how">
+    <summary>How a session works</summary>
+    <ol>
+      <li>Press Start on the timer. It counts down each block and chimes when its time is up. Next block moves on early.</li>
+      <li>In each block, read "What is this", look at the tab and diagrams, and press Play to hear how it should sound. You can slow the tempo down.</li>
+      <li>Play it yourself with the metronome (in the timer), following the steps.</li>
+      <li>Fill in "Log this block", then at the bottom press Log this session. Your progress updates.</li>
+    </ol>
+    <p>Reading tab: the six lines are the strings, the high E string on top. A number is the fret to press, 0 is an open string. Letters above or between the numbers: h = hammer-on, p = pull-off, s = slide, ~ = vibrato. 9b11 means bend fret 9 up to the pitch of fret 11; an r after it means let the bend back down. The counts on top (1 &amp; 2 &amp;) are the beats; the line under the tab names each note and its degree.</p>
+  </details>
 <?php endif; ?>
   <p class="small"><a href="/tutor?session=<?= e($x['id']) ?>">Ask the tutor about this session</a></p>
 <?php if ($flash !== null): ?>
@@ -73,11 +83,41 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
     <p class="eyebrow"><?= e($i + 1) ?>. <?= e($b['blockName']) ?> · <?= e($b['minutes']) ?> minutes</p>
     <h2 id="h-b<?= e($i) ?>"><?= e($b['title']) ?></h2>
     <p class="why small"><span class="muted">Why this:</span> <?= e($b['reason']) ?> <a href="<?= e($b['skillHref']) ?>"><?= e($b['skillName']) ?></a></p>
+    <details class="guide"<?= $done ? '' : ' open' ?>>
+      <summary>What is this and how do I do it?</summary>
+<?php if ($b['guide']['what'] !== null): ?>
+      <p><?= e($b['guide']['what']) ?></p>
+<?php endif; ?>
+      <p class="muted small"><?= e($b['guide']['how']) ?></p>
+<?php if ($b['guide']['lesson'] !== null): ?>
+      <p class="small"><?= e($b['guide']['lesson']) ?></p>
+<?php endif; ?>
+<?php if ($b['guide']['listen'] !== null): ?>
+      <p class="small"><strong>It should sound like this:</strong> <?= e($b['guide']['listen']) ?></p>
+<?php endif; ?>
+<?php if ($b['guide']['mistakes'] !== []): ?>
+      <p class="small"><strong>Watch out for:</strong></p>
+      <ul class="small guide-mistakes">
+<?php foreach ($b['guide']['mistakes'] as $m): ?>
+        <li><?= e($m) ?></li>
+<?php endforeach; ?>
+      </ul>
+<?php endif; ?>
+    </details>
+    <h3 class="small-h">Steps</h3>
     <ol class="steps-list">
 <?php foreach ($b['steps'] as $step): ?>
       <li><?= e($step) ?></li>
 <?php endforeach; ?>
     </ol>
+<?php if ($b['visuals'] !== []): ?>
+    <h3 class="small-h">See it and hear it</h3>
+    <div class="block-visuals">
+<?php foreach ($b['visuals'] as $n): ?>
+      <?= \App\Modules\Lessons\WidgetHtml::render($n, $x['widgets'][$n]) ?>
+<?php endforeach; ?>
+    </div>
+<?php endif; ?>
 <?php if ($b['links'] !== []): ?>
     <p class="block-links">
 <?php foreach ($b['links'] as $l): ?>
@@ -123,6 +163,14 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
 
     <fieldset class="log-fields">
       <legend>Log this block</legend>
+      <details class="small log-help">
+        <summary>What do these mean?</summary>
+        <ul>
+<?php foreach ($b['logHelp'] as $h): ?>
+          <li><?= e($h) ?></li>
+<?php endforeach; ?>
+        </ul>
+      </details>
       <label class="check-row"><input type="checkbox" name="item[<?= e($b['id']) ?>][done]" value="1" class="f-done"<?= $b['completed'] ? ' checked' : '' ?><?= $ro ?>> <span>I practised this</span></label>
       <div class="log-row">
         <label>Minutes <input type="number" inputmode="numeric" min="0" max="90" name="item[<?= e($b['id']) ?>][minutes]" class="f-min" value="<?= e($b['actualMinutes'] ?? '') ?>" placeholder="<?= e($b['minutes']) ?>"<?= $ro ?>></label>
@@ -161,4 +209,5 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
 <?php endif; ?>
 </form>
 
+<script type="application/json" id="lesson-data"><?= json_encode(['widgets' => $x['widgets'], 'tuning' => $x['tuning']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) ?></script>
 <script type="application/json" id="practice-data"><?= json_encode(['session' => $x['id'], 'done' => $done, 'blocks' => $jsBlocks], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) ?></script>

@@ -108,7 +108,7 @@ final class PracticeModule implements Module
                 'styles' => [self::CSS],
                 'x' => $page,
                 'flash' => is_array($f) && ($f['session'] ?? null) === $page['id'] ? $f : null,
-                'scripts' => ['/assets/js/modules/practice-page.js'],
+                'scripts' => ['/assets/js/modules/practice-page.js', '/assets/js/modules/lesson-page.js'],
             ]);
         });
 

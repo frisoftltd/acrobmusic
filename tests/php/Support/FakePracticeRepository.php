@@ -51,6 +51,19 @@ final class FakePracticeRepository implements PracticeRepository
         $this->plans[$userId] = ['days_mask' => $daysMask, 'sessions_per_day' => 3, 'session_minutes' => 30, 'created_at' => '2026-12-01 08:00:00'];
     }
 
+    /** @var array<string,array<string,string>> slug => kind => Markdown */
+    public array $lessonSections = [];
+
+    public function catalog(): \App\Modules\Lessons\Catalog
+    {
+        return SeedCatalog::get();
+    }
+
+    public function lessonSection(string $slug, string $kind): ?string
+    {
+        return $this->lessonSections[$slug][$kind] ?? null;
+    }
+
     public function weekMasks(int $userId, string $from, string $to): array
     {
         return array_filter($this->weeks[$userId] ?? [], static fn (string $w): bool => $w >= $from && $w <= $to, ARRAY_FILTER_USE_KEY);
@@ -175,9 +188,32 @@ final class FakePracticeRepository implements PracticeRepository
                     'exercise_code' => $it['code'], 'title' => $it['title'], 'measure' => $it['measure'], 'target_value' => $it['target'],
                     'params' => json_encode(['block' => $it['block'], 'steps' => $it['steps'], 'links' => $it['links'], 'backing' => $it['backing'], 'quiz' => $it['quiz'], 'lesson_slug' => $it['lesson_slug']]),
                     'skill_id' => $it['skill_id'], 'skill_code' => $it['skill_code'], 'skill_name' => $it['skill_name'], 'last_result' => null,
+                    'skill_kind' => $this->kindOf($it['skill_code']), 'chord_code' => $this->refOf($it['skill_code'], ['chord-', 'arp-']),
+                    'scale_code' => $this->refOf($it['skill_code'], ['scale-']),
                 ];
             }
         }
+    }
+
+    private function kindOf(string $code): string
+    {
+        foreach ($this->skillRows as $r) {
+            if ($r['code'] === $code) {
+                return (string) $r['kind'];
+            }
+        }
+        return 'improvisation';
+    }
+
+    /** @param string[] $prefixes */
+    private function refOf(string $code, array $prefixes): ?string
+    {
+        foreach ($prefixes as $p) {
+            if (str_starts_with($code, $p)) {
+                return substr($code, strlen($p));
+            }
+        }
+        return null;
     }
 
     public function session(int $userId, int $sessionId): ?array

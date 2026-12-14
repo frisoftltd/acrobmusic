@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\Practice;
 
 use App\Core\Db;
+use App\Modules\Lessons\Catalog;
 use App\Modules\Progress\MasteryRules;
 use PDO;
 use Throwable;
 
 final class PdoPracticeRepository implements PracticeRepository
 {
+    private ?Catalog $catalog = null;
+
     public function __construct(private readonly Db $db)
     {
     }
@@ -41,6 +44,21 @@ final class PdoPracticeRepository implements PracticeRepository
             'INSERT INTO practice_plans (user_id, days_mask) VALUES (:uid, :mask)
              ON DUPLICATE KEY UPDATE days_mask = VALUES(days_mask)'
         )->execute(['uid' => $userId, 'mask' => $daysMask]);
+    }
+
+    public function catalog(): Catalog
+    {
+        return $this->catalog ??= Catalog::fromDb($this->db);
+    }
+
+    public function lessonSection(string $slug, string $kind): ?string
+    {
+        $r = $this->rows(
+            "SELECT ls.body_md FROM lesson_sections ls JOIN lessons l ON l.id = ls.lesson_id
+             WHERE l.slug = :slug AND l.status = 'published' AND ls.kind = :kind",
+            ['slug' => $slug, 'kind' => $kind]
+        )[0] ?? null;
+        return $r === null ? null : (string) $r['body_md'];
     }
 
     public function weekMasks(int $userId, string $from, string $to): array
@@ -262,7 +280,8 @@ final class PdoPracticeRepository implements PracticeRepository
         return $this->rows(
             "SELECT pi.id, pi.position, pi.category, pi.reason, pi.planned_minutes, pi.actual_minutes, pi.completed, pi.result_value, pi.notes,
                     e.code AS exercise_code, e.title, e.measure, e.target_value, e.params,
-                    s.id AS skill_id, s.code AS skill_code, s.name AS skill_name,
+                    s.id AS skill_id, s.code AS skill_code, s.name AS skill_name, s.kind AS skill_kind,
+                    ct.code AS chord_code, st.code AS scale_code,
                     (SELECT p2.result_value FROM practice_items p2 JOIN practice_sessions s2 ON s2.id = p2.session_id
                      WHERE p2.exercise_id = pi.exercise_id AND s2.user_id = ps.user_id AND s2.status = 'done' AND p2.completed = 1
                        AND p2.result_value IS NOT NULL AND p2.id <> pi.id
@@ -271,6 +290,8 @@ final class PdoPracticeRepository implements PracticeRepository
              JOIN practice_sessions ps ON ps.id = pi.session_id
              JOIN exercises e ON e.id = pi.exercise_id
              JOIN skills s ON s.id = pi.skill_id
+             LEFT JOIN chord_types ct ON ct.id = s.chord_type_id
+             LEFT JOIN scale_types st ON st.id = s.scale_type_id
              WHERE pi.session_id = :sid ORDER BY pi.position",
             ['sid' => $sessionId]
         );

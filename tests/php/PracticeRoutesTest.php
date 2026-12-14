@@ -109,6 +109,13 @@ final class PracticeRoutesTest extends TestCase
         $this->assertStringContainsString('id="practice-data"', $page);
         $this->assertStringContainsString('practice-page.js', $page);
         $this->assertStringNotContainsString('{key}', $page);
+        // Every block explains itself and shows how to play it.
+        $this->assertSame(4, substr_count($page, 'What is this and how do I do it?'));
+        $this->assertSame(4, substr_count($page, 'What do these mean?'));
+        $this->assertStringContainsString('See it and hear it', $page);
+        $this->assertStringContainsString('figure class="lw lw-phrase"', $page);
+        $this->assertStringContainsString('id="lesson-data"', $page);
+        $this->assertStringContainsString('lesson-page.js', $page);
     }
 
     public function testRestDayOffersPractiseAnyway(): void

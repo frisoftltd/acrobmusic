@@ -425,9 +425,32 @@ final class PracticeService
             $progs[$p['code']] = $p;
         }
         $blocks = [];
+        $widgets = [];
+        $catalog = null;
         foreach ($this->repo->items($sessionId) as $it) {
             $params = json_decode((string) $it['params'], true) ?: [];
             $block = (string) ($params['block'] ?? Drills::BLOCKS[(int) $it['position'] - 1] ?? 'main');
+            $kind = (string) ($it['skill_kind'] ?? '');
+            $exerciseCode = (string) ($it['exercise_code'] ?? '');
+            $visuals = [];
+            try {
+                $catalog ??= $this->repo->catalog();
+                $slug = is_string($params['lesson_slug'] ?? null) ? $params['lesson_slug'] : null;
+                $lessonMd = $slug !== null && str_starts_with($exerciseCode, 'lesson:')
+                    ? $this->repo->lessonSection($slug, $block === 'apply' ? 'backing_track' : 'exercise')
+                    : null;
+                foreach (Visuals::forItem([
+                    'block' => $block, 'skill_code' => (string) $it['skill_code'], 'kind' => $kind,
+                    'chord_code' => $it['chord_code'] ?? null, 'scale_code' => $it['scale_code'] ?? null,
+                    'exercise_code' => $exerciseCode, 'lesson_slug' => $slug,
+                    'backing' => is_array($params['backing'] ?? null) ? $params['backing'] : null,
+                ], $key, $catalog, $lessonMd) as $model) {
+                    $visuals[] = count($widgets);
+                    $widgets[] = $model;
+                }
+            } catch (Throwable $e) {
+                error_log('practice visuals: ' . $e->getMessage()); // the steps still show
+            }
             $backing = is_array($params['backing'] ?? null) ? Backing::build($params['backing'], $key, $chordTypes, $progs) : null;
             $quiz = is_string($params['quiz'] ?? null)
                 ? EarQuiz::model((string) $params['quiz'], $chordTypes, static fn (string $f): array => array_map(
@@ -460,6 +483,9 @@ final class PracticeService
                 'actualMinutes' => $it['actual_minutes'] === null ? null : (int) $it['actual_minutes'],
                 'result' => $it['result_value'] === null ? null : (float) $it['result_value'],
                 'notes' => $it['notes'] === null ? null : (string) $it['notes'],
+                'visuals' => $visuals,
+                'guide' => Guide::forItem($block, (string) $it['skill_code'], $kind, $exerciseCode),
+                'logHelp' => Guide::logHelp($measure, $it['target_value'] === null ? null : (float) $it['target_value']),
             ];
         }
         $slot = $s['slot'] === null ? null : (int) $s['slot'];
@@ -478,6 +504,8 @@ final class PracticeService
             'actualMinutes' => $s['actual_minutes'] === null ? null : (int) $s['actual_minutes'],
             'reflection' => $s['reflection_md'],
             'blocks' => $blocks,
+            'widgets' => $widgets,
+            'tuning' => $catalog?->tuning ?? [40, 45, 50, 55, 59, 64],
         ];
     }
 

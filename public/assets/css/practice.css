@@ -132,3 +132,11 @@
 .week-change summary { list-style: none; display: inline-flex; cursor: pointer; min-height: 2.75rem; align-items: center; }
 .week-change summary::-webkit-details-marker { display: none; }
 .week-change[open] summary { margin-bottom: .5rem; }
+
+/* How-to guide and pictures in a block */
+.guide { margin: .5rem 0 .75rem; }
+.guide summary, .log-help summary, .session-how summary { cursor: pointer; font-weight: 600; }
+.guide p { margin: .4rem 0; }
+.guide-mistakes, .log-help ul, .session-how ol { padding-left: 1.3rem; display: grid; gap: .2rem; }
+.log-help { margin: .2rem 0 .6rem; }
+.block-visuals { display: grid; gap: .75rem; margin-bottom: .75rem; }

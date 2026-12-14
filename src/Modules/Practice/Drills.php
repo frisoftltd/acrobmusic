@@ -60,7 +60,7 @@ final class Drills
         'tech-bends' => ['checklist', null, [
             'Pitch first: on the G string play fret 11 (F♯) and listen, then bend fret 9 (E) up until it matches. That is a whole-step bend.',
             'Bend with three fingers on the string (1, 2 and 3 behind each other) and turn the wrist; the fingertip alone goes flat.',
-            'Same on the B string: fret 12 (B) as the target, bend fret 10 (A). Then half-step bends: fret 10 up to the pitch of fret 11 (B♭).',
+            'Same on the B string: fret 12 (B) as the target, bend fret 10 (A). Then a half-step bend on the G string: fret 9 (E) up to the pitch of fret 10 (F).',
             'One bend per beat at 60 BPM: bend, hold the target pitch steady for the beat, release in time. Tick done when every bend reaches the target pitch.',
         ]],
         'tech-vibrato' => ['bpm', 70.0, [
@@ -78,7 +78,7 @@ final class Drills
         'tech-legato' => ['bpm', 100.0, [
             'A minor pentatonic, position 1 (frets 5 to 8): pick the first note on each string and hammer on the second (5 to 8 on strings 6 and 1 and on string 2, 5 to 7 on strings 5, 4 and 3).',
             'Coming down: pick the higher note and pull off to the lower one. Pull slightly sideways so the lower note is as loud as the picked one.',
-            'Trill on the G string, 5 to 7 to 5, in triplets for two beats at a time.',
+            'Trill on the G string, 5 to 7 to 5, in sixteenth notes (four notes per click) for a bar at a time.',
             'Eighth notes with the metronome. Log the fastest tempo where picked and legato notes sound equally loud.',
         ]],
         'tech-double-stops' => ['bpm', 90.0, [

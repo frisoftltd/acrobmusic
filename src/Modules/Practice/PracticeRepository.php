@@ -12,6 +12,12 @@ interface PracticeRepository
 
     public function savePlan(int $userId, int $daysMask): void;
 
+    /** The lesson widgets' reference data (chords, scales, voicings, progressions). */
+    public function catalog(): \App\Modules\Lessons\Catalog;
+
+    /** A published lesson's section text (Markdown with widget tags), or null. */
+    public function lessonSection(string $slug, string $kind): ?string;
+
     /** @return array<string,int> week start (Monday, Y-m-d) => practice days of that week, for weeks starting between two dates */
     public function weekMasks(int $userId, string $from, string $to): array;
 
