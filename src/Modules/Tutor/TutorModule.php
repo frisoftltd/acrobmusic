@@ -152,6 +152,44 @@ final class TutorModule implements Module
             return Response::json($r);
         });
 
+        // The coach panel on lesson and practice session pages (JSON for coach-panel.js).
+        $router->get('/tutor/panel', function (Request $request) use ($services, $service): Response {
+            $user = $services->auth->user();
+            if ($user === null) {
+                return Response::json(['error' => 'Sign in again.'], 401);
+            }
+            $q = static fn (string $k): string => is_string($request->query[$k] ?? null) ? (string) $request->query[$k] : '';
+            $c = $q('c');
+            $p = $service()->panel($user, $q('context'), $q('ref'), ctype_digit($c) ? (int) $c : null);
+            return Response::json([
+                'conversation' => $p['conversation'],
+                'href' => $p['conversation'] !== null ? '/tutor/c/' . $p['conversation'] . '#latest' : null,
+                'pending' => $p['pending'],
+                'html' => $services->view->render('tutor/panel_turns', ['turns' => $p['turns'], 'local' => $p['local']]),
+                'widgets' => (object) $p['widgets'],
+            ]);
+        });
+
+        // A question from the panel: starts a conversation about the page, or continues the given one.
+        $router->post('/tutor/panel/ask', function (Request $request) use ($services, $service): Response {
+            $user = $services->auth->user();
+            if ($user === null) {
+                return Response::json(['error' => 'Sign in again.'], 401);
+            }
+            $c = self::post($request, 'conversation');
+            if (ctype_digit($c)) {
+                $error = $service()->send($user, (int) $c, self::post($request, 'message'));
+                $id = (int) $c;
+            } else {
+                $r = $service()->start($user, self::post($request, 'message'), self::post($request, 'context'), self::post($request, 'ref'));
+                [$id, $error] = is_int($r) ? [$r, null] : [null, $r];
+            }
+            if ($error !== null) {
+                return Response::json(['error' => $error], 422);
+            }
+            return Response::json(['conversation' => $id, 'step' => '/tutor/c/' . $id . '/step']);
+        });
+
         // The whole reply in one request, for browsers without JavaScript.
         $router->post('/tutor/c/{id}/run', function (Request $request, array $params) use ($services, $service): Response {
             $user = $services->auth->user();

@@ -157,6 +157,45 @@ final class TutorRoutesTest extends TestCase
         $this->assertSame(['lesson', 1], [$this->repo->conversations[1]['context_type'], $this->repo->conversations[1]['context_id']]);
     }
 
+    public function testThePanelOnALessonPage(): void
+    {
+        $this->assertSame(401, $this->call('GET', '/tutor/panel')->status);
+        $this->assertSame(401, $this->call('POST', '/tutor/panel/ask')->status);
+        $this->session->set('uid', 7);
+        $this->repo->lessons = [['slug' => 'three-note-melodies', 'title' => 'Three notes, real melodies', 'summary' => 'S', 'level' => 1, 'pillar' => 'soloing', 'track' => 'T', 'status' => null, 'completed_at' => null, 'teaches' => '']];
+        $q = ['context' => 'lesson', 'ref' => 'three-note-melodies'];
+
+        $p = json_decode($this->call('GET', '/tutor/panel', $q)->body, true);
+        $this->assertSame(['conversation' => null, 'href' => null, 'pending' => false, 'html' => '', 'widgets' => []], $p);
+
+        $res = $this->call('POST', '/tutor/panel/ask', [], ['message' => '', 'context' => 'lesson', 'ref' => 'three-note-melodies']);
+        $this->assertSame(422, $res->status);
+        $this->assertSame(['error' => 'Write a question or a request for the tutor first.'], json_decode($res->body, true));
+
+        $r = json_decode($this->call('POST', '/tutor/panel/ask', [], ['message' => 'Show me A dorian', 'context' => 'lesson', 'ref' => 'three-note-melodies'])->body, true);
+        $this->assertSame(['conversation' => 1, 'step' => '/tutor/c/1/step'], $r);
+        $this->assertSame(['lesson', 1], [$this->repo->conversations[1]['context_type'], $this->repo->conversations[1]['context_id']]);
+        $p = json_decode($this->call('GET', '/tutor/panel', $q)->body, true);
+        $this->assertTrue($p['pending']);
+        $this->call('POST', '/tutor/c/1/step');
+        $this->call('POST', '/tutor/c/1/step');
+
+        // The newest conversation about the lesson comes back, its diagrams numbered clear of the page's own.
+        $p = json_decode($this->call('GET', '/tutor/panel', $q)->body, true);
+        $this->assertSame(1, $p['conversation']);
+        $this->assertSame('/tutor/c/1#latest', $p['href']);
+        $this->assertFalse($p['pending']);
+        $this->assertStringContainsString('<p class="who">You</p><p>Show me A dorian</p>', $p['html']);
+        $this->assertStringContainsString('<p class="who">Coach</p>', $p['html']);
+        $this->assertStringContainsString('data-w="1000"', $p['html']);
+        $this->assertSame('fretboard', $p['widgets']['1000']['type']);
+
+        // Continuing it, and a conversation that is not the user's.
+        $this->assertSame(['conversation' => 1, 'step' => '/tutor/c/1/step'], json_decode($this->call('POST', '/tutor/panel/ask', [], ['message' => 'Thanks', 'conversation' => '1'])->body, true));
+        $this->assertSame(422, $this->call('POST', '/tutor/panel/ask', [], ['message' => 'Hi', 'conversation' => '99'])->status);
+        $this->assertNull(json_decode($this->call('GET', '/tutor/panel', ['c' => '99'] + $q)->body, true)['conversation']);
+    }
+
     public function testOthersConversationsAreNotFound(): void
     {
         $this->session->set('uid', 7);

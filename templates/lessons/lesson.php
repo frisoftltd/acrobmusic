@@ -23,7 +23,7 @@ $checksDone = count(array_filter($x['checks'], static fn (array $c): bool => $c[
 <?php else: ?>
     <span class="muted"><?= e($l['doneCount']) ?> of 8 sections done</span>
 <?php endif; ?>
-    · <a class="small" href="/tutor?lesson=<?= e(rawurlencode($l['slug'])) ?>">Ask the tutor about this lesson</a>
+    · <a class="small coach-link" href="/tutor?lesson=<?= e(rawurlencode($l['slug'])) ?>">Ask the coach about this lesson</a>
   </p>
   <ol class="section-dots" aria-label="Sections">
 <?php foreach ($x['sections'] as $s): ?>
@@ -109,3 +109,8 @@ $checksDone = count(array_filter($x['checks'], static fn (array $c): bool => $c[
 <?php endforeach; ?>
 
 <script type="application/json" id="lesson-data"><?= json_encode(['widgets' => $x['widgets'], 'tuning' => $x['tuning']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) ?></script>
+
+<?= $partial('coach_panel', [
+    'type' => 'lesson', 'ref' => $l['slug'], 'label' => 'About this lesson',
+    'starters' => ['What is this lesson about?', 'What should I work on next?'], 'csrfField' => $csrfField,
+]) ?>

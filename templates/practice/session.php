@@ -32,7 +32,7 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
     <p>Reading tab: the six lines are the strings, the high E string on top. A number is the fret to press, 0 is an open string. Letters above or between the numbers: h = hammer-on, p = pull-off, s = slide, ~ = vibrato. 9b11 means bend fret 9 up to the pitch of fret 11; an r after it means let the bend back down. The counts on top (1 &amp; 2 &amp;) are the beats; the line under the tab names each note and its degree.</p>
   </details>
 <?php endif; ?>
-  <p class="small"><a href="/tutor?session=<?= e($x['id']) ?>">Ask the tutor about this session</a></p>
+  <p class="small"><a class="coach-link" href="/tutor?session=<?= e($x['id']) ?>">Ask the coach about this session</a></p>
 <?php if ($flash !== null): ?>
   <div class="flash <?= $flash['ok'] ? 'flash-done' : 'flash-error' ?>" role="status" id="log-result">
     <p><?= e($flash['message']) ?></p>
@@ -219,3 +219,8 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
 
 <script type="application/json" id="lesson-data"><?= json_encode(['widgets' => $x['widgets'], 'tuning' => $x['tuning']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) ?></script>
 <script type="application/json" id="practice-data"><?= json_encode(['session' => $x['id'], 'done' => $done, 'blocks' => $jsBlocks], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) ?></script>
+
+<?= $partial('coach_panel', [
+    'type' => 'practice_session', 'ref' => (string) $x['id'], 'label' => 'About this session',
+    'starters' => ['What do I do in this session?', 'How am I doing?'], 'csrfField' => $csrfField,
+]) ?>

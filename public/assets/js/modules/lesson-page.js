@@ -275,16 +275,26 @@ function setupBacking(fig, m) {
 
 // ---------- draw everything ----------
 
-for (const fig of document.querySelectorAll('figure.lw[data-w]')) {
-  const n = Number(fig.dataset.w);
-  const m = data.widgets[n];
-  if (!m) continue;
-  try {
-    if (m.type === 'fretboard') drawFretboard(fig, m);
-    else if (m.type === 'chord') drawChord(fig, m);
-    else if (m.type === 'phrase') setupPhrase(fig, m, n);
-    else if (m.type === 'backing') setupBacking(fig, m);
-  } catch (err) {
-    console.error('lesson widget', n, err);
+function drawAll(root, widgets) {
+  for (const fig of root.querySelectorAll('figure.lw[data-w]')) {
+    const n = Number(fig.dataset.w);
+    const m = widgets[n];
+    if (!m || fig.dataset.drawn) continue;
+    fig.dataset.drawn = '1';
+    try {
+      if (m.type === 'fretboard') drawFretboard(fig, m);
+      else if (m.type === 'chord') drawChord(fig, m);
+      else if (m.type === 'phrase') setupPhrase(fig, m, n);
+      else if (m.type === 'backing') setupBacking(fig, m);
+    } catch (err) {
+      console.error('lesson widget', n, err);
+    }
   }
 }
+
+drawAll(document, data.widgets);
+
+// The coach panel adds answers with their own widgets (numbered from 1000, so they never clash with the page's).
+document.addEventListener('gm:widgets', (e) => {
+  if (e.detail?.root && e.detail?.widgets) drawAll(e.detail.root, e.detail.widgets);
+});

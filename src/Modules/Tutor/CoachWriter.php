@@ -73,10 +73,12 @@ final class CoachWriter
             'advice' => $this->adviceAnswer($results),
             'method' => $this->methodAnswer($question, $results),
             'recent' => $this->recentAnswer($results),
+            'session' => $this->sessionAnswer($results),
+            'thislesson' => $this->thisLessonAnswer($results, $lesson),
             'lessons', 'other' => $this->lessonsAnswer($lower, $results, $intent, $lesson),
             default => [],
         };
-        if (!in_array($intent, ['lessons', 'other', 'thanks', 'progress', 'advice', 'recent', 'method'], true)) {
+        if (!in_array($intent, ['lessons', 'other', 'thanks', 'progress', 'advice', 'recent', 'method', 'session', 'thislesson'], true)) {
             foreach ($this->glossary($lower) as $g) {
                 $parts[] = "**{$g[1]}.** {$g[2]}";
             }
@@ -479,6 +481,109 @@ final class CoachWriter
         }
         $out[] = 'Ask "How am I doing?" for trends across your last four weeks.';
         return $out;
+    }
+
+    /**
+     * The practice session the question was asked from: its blocks in order, why each was chosen, and
+     * what was logged.
+     *
+     * @param array<int,mixed> $results
+     * @return string[]
+     */
+    private function sessionAnswer(array $results): array
+    {
+        $s = self::find($results, 'blocks');
+        if ($s === null) {
+            return [];
+        }
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $s['session_date']);
+        $head = '### This session' . ($date !== false ? ': ' . $date->format('l j F') : '');
+        $line = [];
+        if ($s['main_focus'] !== null) {
+            $line[] = "Main focus: {$s['main_focus']}.";
+        }
+        if ($s['key_of_the_day'] !== null) {
+            $line[] = "Key of the day: {$s['key_of_the_day']}.";
+        }
+        $line[] = match ($s['status']) {
+            'done' => 'You logged it.',
+            'active' => 'You have started it.',
+            default => 'Press Start, play each step for its minutes, then press Next.',
+        };
+        $rows = [];
+        foreach ($s['blocks'] as $i => $b) {
+            $row = ($i + 1) . ". **{$b['block']}** ({$b['minutes']} min): {$b['item']}. *{$b['why']}*";
+            if ($b['done'] && $b['result'] !== null) {
+                $row .= " Logged: {$b['result']}" . ($b['target'] !== null ? " (target {$b['target']})" : '') . '.';
+            } elseif ($b['done']) {
+                $row .= ' Done.';
+            } elseif ($b['target'] !== null && $s['status'] !== 'done') {
+                $row .= " Target: {$b['target']}.";
+            }
+            $rows[] = $row;
+        }
+        $out = [$head . "\n\n" . implode(' ', $line), implode("\n", $rows)];
+        if ($s['status'] !== 'done') {
+            $out[] = "**How to get the most from it:**\n"
+                . "- Say each step's goal before you start, and play it a little slower than feels comfortable.\n"
+                . "- When the same mistake comes back three times, stop and fix that one spot.\n"
+                . '- Write the result in the log at the end, so I can follow your progress.';
+        }
+        $first = $s['blocks'][0]['item'] ?? null;
+        $out[] = 'Ask me about any step' . ($first !== null ? ', for example "How do I practise ' . self::lowerFirst((string) $first) . '?"' : '') . ', or about any chord or scale in it.';
+        return $out;
+    }
+
+    /**
+     * The lesson the question was asked from: what it is about, where it sits, and what to ask next.
+     *
+     * @param array<int,mixed> $results
+     * @param array{title:string,link:string}|null $lesson
+     * @return string[]
+     */
+    private function thisLessonAnswer(array $results, ?array $lesson): array
+    {
+        if ($lesson === null) {
+            return [];
+        }
+        $all = self::find($results, 'lessons')['lessons'] ?? [];
+        $here = null;
+        $next = null;
+        foreach ($all as $i => $l) {
+            if ($l['link'] === $lesson['link']) {
+                $here = $l;
+                foreach (array_slice($all, $i + 1) as $n) {
+                    if ($n['track'] === $l['track']) {
+                        $next = $n;
+                        break;
+                    }
+                }
+                break;
+            }
+        }
+        $out = ["### {$lesson['title']}"];
+        if ($here !== null && ($here['summary'] ?? '') !== '') {
+            $out[] = (string) $here['summary'];
+        }
+        $out[] = "**How to work through it:**\n"
+            . "- Read the idea, then play every example slowly with the Play button before you speed up.\n"
+            . "- Do the exercise section with a metronome; it is done when you can play it cleanly three times in a row.\n"
+            . '- Finish with the backing track: use the idea in your own short phrases, not only as an exercise.';
+        $status = $here['learner_status'] ?? null;
+        if ($status !== null) {
+            $out[] = 'You have ' . match ($status) {
+                'completed' => 'finished this lesson',
+                'in_progress' => 'started this lesson',
+                default => 'not started this lesson yet',
+            } . '.' . ($next !== null ? " Next in its track: [{$next['title']}]({$next['link']})." : '');
+        }
+        $out[] = 'Ask me about any chord, scale or progression in it and I will spell it out and draw it, or about a technique such as "How do I practise slides?"';
+        return $out;
+    }
+
+    private static function lowerFirst(string $s): string
+    {
+        return preg_match('/^[A-Z][a-z]/', $s) === 1 ? mb_strtolower(mb_substr($s, 0, 1)) . mb_substr($s, 1) : $s;
     }
 
     /**

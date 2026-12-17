@@ -105,10 +105,10 @@ final class PracticeModule implements Module
             $f = $flash();
             return $services->page($request, 'practice/session', [
                 'title' => $page['title'],
-                'styles' => [self::CSS],
+                'styles' => [self::CSS, '/assets/css/coach-panel.css'],
                 'x' => $page,
                 'flash' => is_array($f) && ($f['session'] ?? null) === $page['id'] ? $f : null,
-                'scripts' => ['/assets/js/modules/practice-page.js', '/assets/js/modules/lesson-page.js'],
+                'scripts' => ['/assets/js/modules/practice-page.js', '/assets/js/modules/lesson-page.js', '/assets/js/modules/coach-panel.js'],
             ]);
         });
 

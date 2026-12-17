@@ -127,8 +127,33 @@ final class FakeTutorRepository implements TutorRepository
         return $l === null ? null : ['id' => $id, 'slug' => $l['slug'], 'title' => $l['title'], 'summary' => $l['summary']];
     }
 
+    /** @var array<int,array<string,mixed>> session id => practiceSession() row plus user_id */
+    public array $practiceSessions = [];
+    /** @var array<int,array<int,array<string,mixed>>> session id => sessionItems() rows */
+    public array $sessionItems = [];
+
     public function practiceSession(int $userId, int $sessionId): ?array
     {
+        $s = $this->practiceSessions[$sessionId] ?? null;
+        if ($s === null || $s['user_id'] !== $userId) {
+            return null;
+        }
+        unset($s['user_id']);
+        return ['id' => $sessionId] + $s;
+    }
+
+    public function sessionItems(int $sessionId): array
+    {
+        return $this->sessionItems[$sessionId] ?? [];
+    }
+
+    public function latestConversation(int $userId, string $contextType, int $contextId): ?int
+    {
+        foreach (array_reverse($this->conversations, true) as $id => $c) {
+            if ($c['user_id'] === $userId && $c['context_type'] === $contextType && $c['context_id'] === $contextId) {
+                return $id;
+            }
+        }
         return null;
     }
 

@@ -96,6 +96,13 @@ final class Toolbox
                 'input_schema' => ['type' => 'object', 'properties' => new \stdClass()],
             ],
             [
+                'name' => 'practice_session',
+                'description' => 'One of the learner\'s practice sessions: date, key of the day, main focus, status, and each block in order (warm-up and technique, main focus, apply it over a backing track, review) with its item, the skill it trains, why the planner chose it, its minutes and what was logged.',
+                'input_schema' => ['type' => 'object', 'properties' => [
+                    'session_id' => ['type' => 'integer', 'description' => 'The session id, as given in the conversation context'],
+                ], 'required' => ['session_id']],
+            ],
+            [
                 'name' => 'find_lessons',
                 'description' => 'The app\'s published lessons in curriculum order with the learner\'s progress, the skills each teaches and its link. Optionally only one pillar.',
                 'input_schema' => ['type' => 'object', 'properties' => [
@@ -141,6 +148,7 @@ final class Toolbox
                 'learner_profile' => $this->profile($user, $nowUtc),
                 'recent_practice' => $this->recentPractice((int) $user['id'], isset($input['limit']) && is_int($input['limit']) ? $input['limit'] : 5),
                 'practice_analysis' => $this->analysis($user, $nowUtc),
+                'practice_session' => $this->practiceSession((int) $user['id'], $input['session_id'] ?? null),
                 'find_lessons' => $this->findLessons((int) $user['id'], isset($input['pillar']) ? self::str($input, 'pillar', true) : null),
                 'lesson_authoring_guide' => $this->authoringGuide(),
                 'save_draft_lesson' => $this->saveDraft((int) $user['id'], $conversationId, self::str($input, 'lesson_file')),
@@ -157,6 +165,37 @@ final class Toolbox
         } catch (JsonException) {
             return ['The tool result could not be encoded.', true];
         }
+    }
+
+    /** @return array<string,mixed> */
+    public function practiceSession(int $userId, mixed $id): array
+    {
+        if (is_string($id) && ctype_digit($id)) {
+            $id = (int) $id;
+        }
+        $s = is_int($id) ? $this->repo->practiceSession($userId, $id) : null;
+        if ($s === null) {
+            throw new InvalidArgumentException('No such practice session.');
+        }
+        $key = $s['key_root'] !== null ? \App\Theory\Pitch::display((string) $s['key_root']) : null;
+        $blocks = [];
+        foreach ($this->repo->sessionItems($s['id']) as $it) {
+            $title = (string) preg_replace('/^(Start|Continue) the lesson: |: practical exercise$/', '', $it['title']);
+            $blocks[] = [
+                'block' => \App\Modules\Practice\Drills::BLOCK_NAMES[$it['block'] !== '' ? $it['block'] : (\App\Modules\Practice\Drills::BLOCKS[$it['position'] - 1] ?? '')] ?? 'Step ' . $it['position'],
+                'minutes' => $it['planned_minutes'],
+                'item' => $key !== null ? str_replace('{key}', $key, $title) : $title,
+                'skill' => $it['skill'], 'skill_link' => '/skills/' . rawurlencode($it['skill_code']),
+                'why' => $it['reason'],
+                'done' => $it['completed'],
+                'result' => $it['result_value'] === null ? null : self::result((string) $it['result_value'], $it['measure']),
+                'target' => $it['target_value'] === null ? null : self::result((string) $it['target_value'], $it['measure']),
+            ];
+        }
+        return [
+            'session_date' => $s['session_date'], 'key_of_the_day' => $key, 'main_focus' => $s['focus_name'], 'status' => $s['status'],
+            'link' => '/practice/session/' . $s['id'], 'blocks' => $blocks,
+        ];
     }
 
     /** @param array<string,mixed> $user @return array<string,mixed> */

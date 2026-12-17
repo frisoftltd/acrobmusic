@@ -236,7 +236,7 @@ final class TutorService
             $s = $this->repo->practiceSession($userId, $id);
             return $s === null ? null : "The learner started this conversation from their practice session on {$s['session_date']}"
                 . ($s['focus_name'] !== null ? ", main focus {$s['focus_name']}" : '') . ($s['key_root'] !== null ? ", key of the day {$s['key_root']}" : '')
-                . " (status: {$s['status']}). Call recent_practice for what they logged.";
+                . " (/practice/session/{$s['id']}, status: {$s['status']}). Call practice_session with session_id {$s['id']} for its blocks and what they logged.";
         }
         return null;
     }
@@ -298,15 +298,54 @@ final class TutorService
         ];
     }
 
+    /** Widgets in the coach panel are numbered from here, clear of the page's own widgets. */
+    public const PANEL_WIDGETS = 1000;
+
+    /**
+     * The coach panel on a lesson or practice session page: the conversation about that page (the one
+     * given, else the newest one started from it), ready to show.
+     *
+     * @param array<string,mixed> $user
+     * @return array{conversation:?int,context:?string,turns:array<int,array<string,mixed>>,widgets:array<int,array<string,mixed>>,pending:bool,local:bool}
+     */
+    public function panel(array $user, string $contextType, string $contextRef, ?int $conversationId): array
+    {
+        $userId = (int) $user['id'];
+        [$type, $id] = $this->resolveContext($userId, $contextType, $contextRef);
+        $conv = null;
+        if ($conversationId !== null) {
+            $conv = $this->repo->conversation($userId, $conversationId);
+        } elseif ($id !== null) {
+            $latest = $this->repo->latestConversation($userId, $type, $id);
+            $conv = $latest !== null ? $this->repo->conversation($userId, $latest) : null;
+        }
+        $turns = [];
+        $widgets = [];
+        $pending = false;
+        if ($conv !== null) {
+            $messages = $this->repo->messages($conv['id']);
+            $turns = $this->turns($messages, $widgets, self::PANEL_WIDGETS);
+            $pending = self::pending($messages) !== null;
+        }
+        return [
+            'conversation' => $conv['id'] ?? null,
+            'context' => $type === 'general' ? null : $type,
+            'turns' => $turns,
+            'widgets' => $widgets,
+            'pending' => $pending,
+            'local' => $this->model === LocalCoach::MODEL,
+        ];
+    }
+
     /**
      * Groups stored messages into turns for display: the learner's message, then everything the tutor
      * wrote and the tools it used until the learner's next message.
      *
      * @param array<int,array<string,mixed>> $messages
-     * @param array<int,array<string,mixed>> $widgets filled with the widget models, numbered across the page
+     * @param array<int,array<string,mixed>> $widgets filled with the widget models, numbered across the page from $offset
      * @return array<int,array<string,mixed>>
      */
-    public function turns(array $messages, array &$widgets): array
+    public function turns(array $messages, array &$widgets, int $offset = 0): array
     {
         $turns = [];
         $current = null;
@@ -325,7 +364,7 @@ final class TutorService
             if ($m['role'] === 'assistant') {
                 foreach ($m['content'] as $b) {
                     if (($b['type'] ?? '') === 'text' && trim((string) ($b['text'] ?? '')) !== '') {
-                        $current['parts'][] = $this->renderReply((string) $b['text'], $widgets);
+                        $current['parts'][] = $this->renderReply((string) $b['text'], $widgets, $offset);
                     } elseif (($b['type'] ?? '') === 'tool_use') {
                         $current['tools'][] = self::toolLabel((string) $b['name'], is_array($b['input'] ?? null) ? $b['input'] : []);
                     }
@@ -348,17 +387,17 @@ final class TutorService
     }
 
     /** @param array<int,array<string,mixed>> $widgets */
-    private function renderReply(string $md, array &$widgets): string
+    private function renderReply(string $md, array &$widgets, int $offset = 0): string
     {
         $catalog = $this->tools->theoryCatalog();
-        $render = static function (string $name, array $attrs) use (&$widgets, $catalog): string {
+        $render = static function (string $name, array $attrs) use (&$widgets, $catalog, $offset): string {
             try {
                 $model = Widgets::build($name, $attrs, $catalog);
             } catch (InvalidArgumentException $e) {
                 return '<p class="empty">This diagram could not be drawn: ' . e($e->getMessage()) . '</p>';
             }
-            $n = count($widgets);
-            $widgets[] = $model;
+            $n = $offset + count($widgets);
+            $widgets[$n] = $model;
             return WidgetHtml::render($n, $model);
         };
         return Markdown::render($md, $render);
@@ -377,6 +416,7 @@ final class TutorService
             'learner_profile' => 'Read your skills and plan',
             'recent_practice' => 'Read your recent practice',
             'practice_analysis' => 'Analysed your last four weeks',
+            'practice_session' => 'Read this practice session',
             'find_lessons' => 'Looked up lessons',
             'lesson_authoring_guide' => 'Read the lesson format',
             'save_draft_lesson' => 'Saved a draft lesson',

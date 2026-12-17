@@ -236,6 +236,33 @@ final class PdoTutorRepository implements TutorRepository
         ];
     }
 
+    public function sessionItems(int $sessionId): array
+    {
+        return array_map(static fn (array $r): array => [
+            'position' => (int) $r['position'], 'block' => (string) (json_decode((string) $r['params'], true)['block'] ?? ''),
+            'title' => (string) $r['title'], 'skill' => (string) $r['skill'], 'skill_code' => (string) $r['skill_code'], 'reason' => (string) $r['reason'],
+            'planned_minutes' => (int) $r['planned_minutes'], 'completed' => (int) $r['completed'] === 1,
+            'result_value' => $r['result_value'] === null ? null : (float) $r['result_value'], 'measure' => (string) $r['measure'],
+            'target_value' => $r['target_value'] === null ? null : (float) $r['target_value'],
+        ], $this->rows(
+            "SELECT pi.position, pi.reason, pi.planned_minutes, pi.completed, pi.result_value, COALESCE(e.title, c.title) AS title,
+                    COALESCE(e.measure, 'checklist') AS measure, e.target_value, e.params, s.name AS skill, s.code AS skill_code
+             FROM practice_items pi JOIN skills s ON s.id = pi.skill_id
+             LEFT JOIN exercises e ON e.id = pi.exercise_id LEFT JOIN challenges c ON c.id = pi.challenge_id
+             WHERE pi.session_id = :sid ORDER BY pi.position",
+            ['sid' => $sessionId]
+        ));
+    }
+
+    public function latestConversation(int $userId, string $contextType, int $contextId): ?int
+    {
+        $r = $this->rows(
+            'SELECT id FROM tutor_conversations WHERE user_id = :uid AND context_type = :t AND context_id = :cid ORDER BY updated_at DESC, id DESC LIMIT 1',
+            ['uid' => $userId, 't' => $contextType, 'cid' => $contextId]
+        )[0] ?? null;
+        return $r === null ? null : (int) $r['id'];
+    }
+
     public function conversations(int $userId, int $limit): array
     {
         $limit = max(1, min(200, $limit));

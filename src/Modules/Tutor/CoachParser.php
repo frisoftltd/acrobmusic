@@ -51,6 +51,8 @@ final class CoachParser
     private const LESSON = '/\b(lessons?|teach me|tutorial|course|where can i learn|is there a lesson)\b/';
     private const IDENTIFY = '/\b(what chord|which chord|name (of )?(this|the|that) chord|what is this chord|identify|what do (these|the) notes (make|form|spell)|notes make|chord (is|are) (these|this|that))\b/';
     private const SOLO = '/\b(scales?|play over|solo over|solo on|improvi[sz]e|soloing|what (do|can|should) i play|which notes)\b/';
+    /** A question about the page it was asked from: "what do I do in this step?", "what is this lesson about?". */
+    private const HERE = '/\\b(this|the|today\'?s|current|my) (session|step|block|lesson|exercise|page|one)\\b|\\bwhat (do|should|am) i (do|doing|play|practi[cs]e|supposed to do)( now| here| first| next| today)?\\s*\\??$|\\bwhat is (this|it) about\\b|\\bhow did (it|this|that) go\\b|^\\s*(explain( it| this)?|summari[sz]e( it| this)?|help( me)?|what now|where do i start|i don\'?t understand|i am lost|i\'?m lost)[\\s?!.]*$/';
     private const THANKS = '/^(thanks?( you)?|thank you( so much)?|ok(ay)?|great|cool|nice|got it|perfect|awesome|merci|hello|hi|hey)[\s!.,]*$/i';
 
     private const MINOR = ['min', 'm7', 'm6', 'm9', 'm11', 'mMaj7', 'madd9'];
@@ -63,9 +65,10 @@ final class CoachParser
     /**
      * @param array<int,array{name:string,input:array<string,mixed>}> $previous the theory calls of the last answer, for "and in F?"
      * @param string|null $context "lesson" or "practice_session" when the conversation was started from one
+     * @param int|null $sessionId the practice session the conversation was started from
      * @return array{intent:string,calls:array<int,array{name:string,input:array<string,mixed>}>,notes:string[]}
      */
-    public function read(string $text, array $previous = [], ?string $context = null): array
+    public function read(string $text, array $previous = [], ?string $context = null, ?int $sessionId = null): array
     {
         $t = trim(str_replace(['♭', '♯', '–', '—', '’', 'Δ'], ['b', '#', '-', '-', "'", 'maj'], $text));
         $lower = mb_strtolower($t);
@@ -82,6 +85,16 @@ final class CoachParser
         $scales = $this->scales($t, $key);
         $theory = $chords !== [] || $progression !== null || $scales !== [];
 
+        // Asked from a practice session or a lesson about that page: answer about it.
+        if (!$theory && $context !== null && preg_match(self::HERE, $lower) === 1 && !CoachWriter::explains($t)) {
+            if ($context === 'practice_session' && $sessionId !== null) {
+                return ['intent' => 'session', 'calls' => [self::call('practice_session', ['session_id' => $sessionId])], 'notes' => []];
+            }
+            if ($context === 'lesson') {
+                return ['intent' => 'thislesson', 'calls' => [self::call('find_lessons')], 'notes' => []];
+            }
+        }
+
         if (!$theory && preg_match(self::PROGRESS, $lower) === 1) {
             return ['intent' => 'progress', 'calls' => [self::call('practice_analysis'), self::call('learner_profile')], 'notes' => []];
         }
@@ -90,7 +103,9 @@ final class CoachParser
         }
         // How to practise: efficiency, routine, speed, plateaus, motivation, timing, fretboard, technique...
         // An idea the glossary explains ("what is a guide tone?") needs a clear practice phrase to count as a practice question.
-        if (!$theory && preg_match(self::LESSON, $lower) !== 1 && PracticeMethod::topics($t, CoachWriter::explains($t) ? 2 : 1) !== []) {
+        // "How do I practise slides?" is about slides: explained, with practice tips and lessons (intent other).
+        $topics = PracticeMethod::topics($t, CoachWriter::explains($t) ? 2 : 1);
+        if (!$theory && preg_match(self::LESSON, $lower) !== 1 && $topics !== [] && !(CoachWriter::explains($t) && $topics === ['efficiency'])) {
             return ['intent' => 'method', 'calls' => [self::call('practice_analysis'), self::call('learner_profile')], 'notes' => []];
         }
         if (!$theory && preg_match(self::ADVICE, $lower) === 1) {
@@ -173,7 +188,7 @@ final class CoachParser
             return ['intent' => 'lessons', 'calls' => [self::call('find_lessons')], 'notes' => []];
         }
         // A general question about practising or learning ("how do I get better?") gets practice advice with the learner's data.
-        if (PracticeMethod::isGeneral($t)) {
+        if (PracticeMethod::isGeneral($t) && !CoachWriter::explains($t)) {
             return ['intent' => 'method', 'calls' => [self::call('practice_analysis'), self::call('learner_profile')], 'notes' => []];
         }
         // Anything else: look for lessons and explanations that match its words.

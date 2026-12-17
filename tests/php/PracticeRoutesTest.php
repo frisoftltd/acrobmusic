@@ -119,6 +119,11 @@ final class PracticeRoutesTest extends TestCase
         $this->assertStringContainsString('figure class="lw lw-phrase"', $page);
         $this->assertStringContainsString('id="lesson-data"', $page);
         $this->assertStringContainsString('lesson-page.js', $page);
+        // The coach panel: hidden until its script shows it, with the page as its context.
+        $this->assertStringContainsString('<aside id="coach-panel" class="coach-panel" aria-labelledby="coach-h" data-context="practice_session"', $page);
+        $this->assertStringContainsString('coach-panel.js?v=', $page);
+        $this->assertStringContainsString('coach-panel.css?v=', $page);
+        $this->assertStringContainsString('class="coach-link"', str_replace('class="small coach-link"', 'class="coach-link"', $page));
     }
 
     public function testRestDayOffersPractiseAnyway(): void

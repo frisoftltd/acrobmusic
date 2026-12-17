@@ -83,6 +83,13 @@ interface TutorRepository
     /** @return array{id:int,session_date:string,focus:?string,focus_name:?string,key_root:?string,status:string}|null one of the user's sessions */
     public function practiceSession(int $userId, int $sessionId): ?array;
 
+    /**
+     * The blocks of one practice session in order, with what was logged.
+     *
+     * @return array<int,array{position:int,block:string,title:string,skill:string,skill_code:string,reason:string,planned_minutes:int,completed:bool,result_value:?float,measure:string,target_value:?float}>
+     */
+    public function sessionItems(int $sessionId): array;
+
     // ---- conversations --------------------------------------------------------------------------
 
     /** @return array<int,array{id:int,title:string,updated_at:string}> newest first */
@@ -92,6 +99,9 @@ interface TutorRepository
     public function conversation(int $userId, int $id): ?array;
 
     public function createConversation(int $userId, string $title, string $contextType, ?int $contextId): int;
+
+    /** The newest of the user's conversations started from this lesson or session, if any. */
+    public function latestConversation(int $userId, string $contextType, int $contextId): ?int;
 
     public function renameConversation(int $conversationId, string $title): void;
 

@@ -39,7 +39,7 @@ final class LocalCoach implements TutorClient
             $stop = 'end_turn';
         } else {
             $question = $last !== null ? self::text($last['content']) : '';
-            $plan = $this->parser->read($question, self::previousTheory($messages), self::context($system));
+            $plan = $this->parser->read($question, self::previousTheory($messages), self::context($system), self::sessionId($system));
             if ($plan['calls'] === []) {
                 $content = [['type' => 'text', 'text' => $this->writer->write($plan['intent'], $question, [], [], $plan['notes'], self::lesson($system))]];
                 $stop = 'end_turn';
@@ -78,7 +78,7 @@ final class LocalCoach implements TutorClient
             if ($messages[$i]['role'] === 'user' && ($t = self::text($messages[$i]['content'])) !== '') {
                 $question = $t;
                 // Reading the question again gives back the notes that went with the plan (the parser is deterministic).
-                $notes = $this->parser->read($t, self::previousTheory(array_slice($messages, 0, $i + 1)), self::context($system))['notes'];
+                $notes = $this->parser->read($t, self::previousTheory(array_slice($messages, 0, $i + 1)), self::context($system), self::sessionId($system))['notes'];
                 break;
             }
         }
@@ -143,6 +143,11 @@ final class LocalCoach implements TutorClient
             str_contains($system, 'started this conversation from their practice session') => 'practice_session',
             default => null,
         };
+    }
+
+    private static function sessionId(string $system): ?int
+    {
+        return preg_match('#from their practice session .*?\(/practice/session/(\d+)[,)]#', $system, $m) === 1 ? (int) $m[1] : null;
     }
 
     /** @return array{title:string,link:string}|null */

@@ -96,6 +96,11 @@ final class LessonsRoutesTest extends TestCase
         $this->assertSame(7, substr_count($b, '<figure class="lw '));
         $this->assertStringContainsString('<svg class="tab-svg"', $b);
         $this->assertStringContainsString('<script type="module" src="/assets/js/modules/lesson-page.js?v=', $b);
+        // The coach panel: hidden until its script shows it, with the page as its context.
+        $this->assertStringContainsString('<aside id="coach-panel" class="coach-panel" aria-labelledby="coach-h" data-context="lesson"', $b);
+        $this->assertStringContainsString('coach-panel.js?v=', $b);
+        $this->assertStringContainsString('coach-panel.css?v=', $b);
+        $this->assertStringContainsString('class="coach-link"', str_replace('class="small coach-link"', 'class="coach-link"', $b));
         $this->assertMatchesRegularExpression('#<script type="application/json" id="lesson-data">\{"widgets":\[\{"type":"fretboard"#', $b);
         $this->assertStringContainsString('Melodic phrasing', $b);
         $this->assertStringContainsString('name="checks[]" value="5"', $b);

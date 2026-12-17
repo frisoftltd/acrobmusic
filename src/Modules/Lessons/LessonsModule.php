@@ -47,7 +47,8 @@ final class LessonsModule implements Module
                 'title' => $page['lesson']['title'],
                 'x' => $page,
                 'flash' => $flash,
-                'scripts' => ['/assets/js/modules/lesson-page.js'],
+                'styles' => ['/assets/css/coach-panel.css'],
+                'scripts' => ['/assets/js/modules/lesson-page.js', '/assets/js/modules/coach-panel.js'],
             ]);
         });
 

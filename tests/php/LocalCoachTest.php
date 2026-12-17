@@ -148,4 +148,49 @@ final class LocalCoachTest extends TestCase
         $this->assertStringContainsString('**Bends in time**: best 76 BPM, target 80 BPM (rising).', $a);
         $this->assertSame([], $this->repo->usage);
     }
+
+    public function testAnswersAboutTheSessionItWasAskedFrom(): void
+    {
+        $this->repo->practiceSessions[12] = ['user_id' => 7, 'session_date' => '2026-12-17', 'focus' => 'soloing', 'focus_name' => 'Melodic soloing and improvisation', 'key_root' => 'Eb', 'status' => 'planned'];
+        $this->repo->sessionItems[12] = [
+            ['position' => 1, 'block' => 'warmup', 'title' => 'Slides', 'skill' => 'Slides', 'skill_code' => 'tech-slides', 'reason' => 'Technique you have not practised yet.', 'planned_minutes' => 5, 'completed' => false, 'result_value' => null, 'measure' => 'checklist', 'target_value' => null],
+            ['position' => 2, 'block' => 'main', 'title' => 'Start the lesson: Three notes, real melodies', 'skill' => 'Motifs', 'skill_code' => 'solo-motif', 'reason' => 'Next lesson of your main focus.', 'planned_minutes' => 12, 'completed' => false, 'result_value' => null, 'measure' => 'checklist', 'target_value' => null],
+            ['position' => 3, 'block' => 'apply', 'title' => 'Bends in {key} minor pentatonic', 'skill' => 'Bends', 'skill_code' => 'tech-bends', 'reason' => 'Use it over the backing track.', 'planned_minutes' => 9, 'completed' => false, 'result_value' => null, 'measure' => 'bpm', 'target_value' => 80.0],
+        ];
+        $id = $this->s->start(self::USER, 'What do I do in this session?', 'practice_session', '12');
+        $this->assertIsInt($id);
+        $this->conv = $id;
+        $this->assertSame(['state' => 'done'], $this->s->run(self::USER, $id, $this->now));
+        $msgs = $this->repo->messages($id);
+        $a = $msgs[count($msgs) - 1]['content'][0]['text'];
+        $this->assertStringContainsString('### This session: Thursday 17 December', $a);
+        $this->assertStringContainsString('Key of the day: E♭.', $a);
+        $this->assertStringContainsString('1. **Warm-up and technique** (5 min): Slides. *Technique you have not practised yet.*', $a);
+        $this->assertStringContainsString('2. **Main focus** (12 min): Three notes, real melodies.', $a);
+        $this->assertStringContainsString('3. **Apply it over a backing track** (9 min): Bends in E♭ minor pentatonic.', $a);
+        $this->assertStringContainsString('Target: 80 BPM.', $a);
+        $this->assertStringContainsString('"How do I practise slides?"', $a);
+        $this->assertSame('practice_session', $msgs[1]['content'][0]['name']);
+
+        // A technique question on the same page gets the technique, its practice tips and its lessons.
+        $a = $this->ask('How do I practise slides?');
+        $this->assertStringContainsString('**Slides.** A slide moves the fretting finger', $a);
+        $this->assertStringContainsString('**Getting more from each practice session:**', $a);
+    }
+
+    public function testAnswersAboutTheLessonItWasAskedFrom(): void
+    {
+        $this->repo->lessons = [
+            ['slug' => 'three-note-melodies', 'title' => 'Three notes, real melodies', 'summary' => 'Make melodies from three chord tones.', 'level' => 1, 'pillar' => 'soloing', 'track' => 'Melodic soloing', 'status' => 'in_progress', 'completed_at' => null, 'teaches' => 'solo-motif'],
+            ['slug' => 'other-track', 'title' => 'Other track', 'summary' => 'X', 'level' => 1, 'pillar' => 'harmony', 'track' => 'Harmony', 'status' => null, 'completed_at' => null, 'teaches' => ''],
+            ['slug' => 'call-and-response-blues', 'title' => 'Call and response over a 12-bar blues', 'summary' => 'Y', 'level' => 1, 'pillar' => 'soloing', 'track' => 'Melodic soloing', 'status' => null, 'completed_at' => null, 'teaches' => ''],
+        ];
+        $id = $this->s->start(self::USER, 'What is this lesson about?', 'lesson', 'three-note-melodies');
+        $this->assertIsInt($id);
+        $this->assertSame(['state' => 'done'], $this->s->run(self::USER, $id, $this->now));
+        $msgs = $this->repo->messages($id);
+        $a = $msgs[count($msgs) - 1]['content'][0]['text'];
+        $this->assertStringContainsString("### Three notes, real melodies\n\nMake melodies from three chord tones.", $a);
+        $this->assertStringContainsString('You have started this lesson. Next in its track: [Call and response over a 12-bar blues](/lessons/call-and-response-blues).', $a);
+    }
 }

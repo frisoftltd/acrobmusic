@@ -1,0 +1,104 @@
+/* The coach panel on lesson and practice session pages (build step 8d). Uses the colours of app.css.
+   Wide screens: docked on the right, the page moves left to make room. Narrow screens: a floating
+   button opens it over the page. */
+
+.coach-fab {
+  position: fixed; right: 1rem; bottom: 1rem; z-index: 40;
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 3rem; padding: .6rem 1.1rem;
+  font: inherit; font-weight: 700; color: var(--accent-text); background: var(--accent);
+  border: 0; border-radius: 999px; box-shadow: var(--shadow); cursor: pointer;
+}
+.coach-fab:hover { background: var(--lv4); }
+.coach-fab svg { fill: currentColor; }
+.coach-fab[hidden] { display: none; }
+
+.coach-panel {
+  position: fixed; z-index: 50; inset: 0;
+  display: flex; flex-direction: column;
+  background: var(--surface); color: var(--text);
+}
+.coach-panel[hidden] { display: none; }
+
+.coach-top {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem;
+  padding: .75rem 1rem .6rem; border-bottom: 1px solid var(--line);
+}
+.coach-top h2 { margin: 0; font-size: 1.1rem; }
+.coach-about { margin: .1rem 0 0; color: var(--accent); font-size: .875rem; line-height: 1.35; }
+.coach-tools { display: flex; align-items: center; gap: .75rem; flex-shrink: 0; font-size: .875rem; }
+.coach-tools .linkish { padding: .5rem 0; }
+.coach-tools a, .coach-tools .linkish { min-height: 2.75rem; display: inline-flex; align-items: center; }
+.coach-tools [hidden] { display: none; }
+.coach-close {
+  display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.5rem;
+  background: none; border: 1px solid transparent; border-radius: 999px; color: var(--text); cursor: pointer;
+}
+.coach-close:hover { border-color: var(--field); }
+.coach-close svg { stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
+
+.coach-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: .75rem 1rem; }
+.coach-empty p { margin: 0 0 .75rem; }
+.coach-starters { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .4rem; }
+.coach-starter {
+  font: inherit; font-size: .9375rem; color: var(--text); text-align: left; width: 100%; min-height: 2.75rem; padding: .45rem .75rem;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+}
+.coach-starter:hover { border-color: var(--accent); }
+
+.coach-turns { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .9rem; }
+.coach-turns .turn { display: flex; flex-direction: column; gap: .5rem; }
+.coach-panel .bubble { border-radius: 12px; padding: .6rem .75rem; border: 1px solid var(--line); min-width: 0; overflow-wrap: anywhere; font-size: .9375rem; }
+.coach-panel .bubble p:last-child { margin-bottom: 0; }
+.coach-panel .bubble .who { margin: 0 0 .25rem; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.coach-panel .bubble.me { background: var(--surface-2); align-self: flex-end; max-width: 92%; }
+.coach-panel .bubble.tutor-says { background: var(--bg); }
+.coach-panel .prose { max-width: none; }
+.coach-panel .prose > :first-child { margin-top: 0; }
+.coach-panel .prose h3 { font-size: 1rem; margin: .9rem 0 .4rem; }
+.coach-panel .prose h4 { font-size: .9375rem; }
+.coach-panel .prose ul, .coach-panel .prose ol { padding-left: 1.15rem; }
+.coach-panel .prose table { display: block; overflow-x: auto; font-size: .875rem; }
+.coach-panel .lw { overflow-wrap: normal; margin-left: 0; margin-right: 0; }
+
+.coach-status { margin: 0; padding: 0 1rem; color: var(--muted); }
+.coach-status:empty { display: none; }
+.coach-status.busy::before {
+  content: ""; display: inline-block; width: .75rem; height: .75rem; margin-right: .45rem; vertical-align: -.1rem;
+  border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%;
+}
+.coach-status.failed { color: var(--alert-text); }
+@media (prefers-reduced-motion: no-preference) {
+  .coach-status.busy::before { animation: coach-spin .9s linear infinite; }
+}
+@keyframes coach-spin { to { transform: rotate(360deg); } }
+
+.coach-ask { display: flex; align-items: flex-end; gap: .5rem; padding: .6rem 1rem calc(.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); margin: 0; }
+.coach-ask textarea {
+  flex: 1; min-height: 2.75rem; max-height: 9rem; padding: .55rem .7rem; border-radius: 10px; resize: vertical;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--field); font: inherit;
+}
+.coach-ask button.primary { margin: 0; min-height: 2.75rem; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Room at the end of the page, so the floating button never covers the last controls. */
+@media (max-width: 71.99rem) { main { padding-bottom: 5.5rem; } }
+
+/* Phones: a sheet over the page; no page scrolling behind it. */
+body.coach-sheet { overflow: hidden; }
+
+/* Tablets: a drawer on the right over the page. */
+@media (min-width: 40rem) {
+  .coach-panel { inset: 0 0 0 auto; width: 24rem; border-left: 1px solid var(--line); box-shadow: var(--shadow); }
+  body.coach-sheet { overflow: auto; }
+}
+
+/* Wide screens: docked in the space on the right; the page makes room for it. */
+@media (min-width: 72rem) {
+  body.coach-docked { padding-right: 24rem; }
+  body.coach-docked .coach-panel { box-shadow: none; }
+}
+@media (min-width: 100rem) {
+  .coach-panel { width: 28rem; }
+  body.coach-docked { padding-right: 28rem; }
+}

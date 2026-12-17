@@ -52,6 +52,8 @@ final class CoachParserTest extends TestCase
             'plateau' => ['I feel stuck as an intermediate player', 'method', [['practice_analysis', []], ['learner_profile', []]]],
             'general' => ['how do I get better at guitar', 'method', [['practice_analysis', []], ['learner_profile', []]]],
             'a lesson, not advice' => ['Is there a lesson on muting?', 'lessons', [['find_lessons', []]]],
+            'a technique, not general advice' => ['How do I practise slides?', 'other', [['find_lessons', []]]],
+            'no page to ask about' => ['What do I do in this session?', 'recent', [['recent_practice', ['limit' => 3]]]],
         ];
     }
 
@@ -116,5 +118,23 @@ final class CoachParserTest extends TestCase
         $this->assertStringContainsString('which its dominant resolves to', $r['notes'][0]);
         $r = (new CoachParser(SeedCatalog::get()))->read('Am F C G');
         $this->assertStringContainsString('key of the first chord', $r['notes'][0]);
+    }
+
+    public function testQuestionsAboutThePageItWasAskedFrom(): void
+    {
+        $p = new CoachParser(SeedCatalog::get());
+        foreach (['What do I do in this session?', 'How do I practise this step?', 'explain', 'What should I do now?', 'how did it go'] as $q) {
+            $r = $p->read($q, [], 'practice_session', 12);
+            $this->assertSame('session', $r['intent'], $q);
+            $this->assertSame([['name' => 'practice_session', 'input' => ['session_id' => 12]]], $r['calls'], $q);
+        }
+        foreach (['What is this lesson about?', 'help', 'Explain this'] as $q) {
+            $this->assertSame('thislesson', $p->read($q, [], 'lesson')['intent'], $q);
+        }
+        // Theory, techniques and other questions keep their own answers on those pages.
+        $this->assertSame('chord', $p->read('What notes are in Dm7?', [], 'practice_session', 12)['intent']);
+        $this->assertSame('other', $p->read('How do I practise slides?', [], 'practice_session', 12)['intent']);
+        $this->assertSame('progress', $p->read('How am I doing?', [], 'lesson')['intent']);
+        $this->assertSame('scale', $p->read('What scale is in this lesson? A dorian', [], 'lesson')['intent']);
     }
 }
