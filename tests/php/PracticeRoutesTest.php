@@ -105,14 +105,17 @@ final class PracticeRoutesTest extends TestCase
         $page = $this->get('/practice/session/1')->body;
         $this->assertStringContainsString('Session 1: Melodic soloing and improvisation', $page);
         $this->assertStringContainsString('Warm-up and technique', $page);
-        $this->assertStringContainsString('Why this:', $page);
+        $this->assertStringContainsString('Why today:', $page);
         $this->assertStringContainsString('id="practice-data"', $page);
         $this->assertStringContainsString('practice-page.js', $page);
         $this->assertStringNotContainsString('{key}', $page);
         // Every block explains itself and shows how to play it.
-        $this->assertSame(4, substr_count($page, 'What is this and how do I do it?'));
-        $this->assertSame(4, substr_count($page, 'What do these mean?'));
-        $this->assertStringContainsString('See it and hear it', $page);
+        // One step at a time: each block has its own Next button and the longer help is folded away.
+        $this->assertSame(4, substr_count($page, 'class="button primary-outline step-next"'));
+        $this->assertStringContainsString('Next: Main focus', $page);
+        $this->assertStringContainsString('Finish and log', $page);
+        $this->assertSame(4, substr_count($page, '<summary>More help</summary>'));
+        $this->assertSame(4, substr_count($page, 'class="block-short"'));
         $this->assertStringContainsString('figure class="lw lw-phrase"', $page);
         $this->assertStringContainsString('id="lesson-data"', $page);
         $this->assertStringContainsString('lesson-page.js', $page);

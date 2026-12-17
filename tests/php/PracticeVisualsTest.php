@@ -109,4 +109,16 @@ final class PracticeVisualsTest extends TestCase
         $this->assertStringContainsString('I already play this well', $help);
         $this->assertStringNotContainsString('Target', implode(' ', Guide::logHelp('checklist', null)));
     }
+
+    public function testALessonIdeaIsItsFirstPlainParagraphAndDescriptionsAreOneSentence(): void
+    {
+        $md = "[[fretboard root=A scale=minor_pentatonic]]\n\nThree notes are **enough** for a melody. Rhythm does the rest.\n\nSecond paragraph.";
+        $html = \App\Modules\Practice\PracticeService::idea($md);
+        $this->assertStringContainsString('<strong>enough</strong>', (string) $html);
+        $this->assertStringNotContainsString('Second', (string) $html);
+        $this->assertNull(\App\Modules\Practice\PracticeService::idea(''));
+        $g = Guide::forItem('warmup', 'tech-slides', 'technique', 'drill:warmup:tech-slides');
+        $this->assertSame(1, preg_match_all('/[.!?](\s|$)/', (string) $g['short']));
+        $this->assertSame('Abc. Def.', Guide::firstSentence('Abc. Def.') . ' Def.');
+    }
 }

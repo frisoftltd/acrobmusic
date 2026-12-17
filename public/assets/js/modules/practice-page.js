@@ -30,6 +30,46 @@ function stopAll() {
   stopCurrent = null;
 }
 
+// ---------- one step at a time ----------
+
+const finishCard = document.querySelector('section.finish');
+const steps = finishCard ? [...document.querySelectorAll('section.block'), finishCard] : [];
+let view = 0;
+
+// Shows one step (a block, or the final log card) and hides the rest. Hidden blocks still send their log fields.
+function show(k, scroll = true) {
+  if (steps.length === 0) return;
+  view = Math.max(0, Math.min(k, steps.length - 1));
+  steps.forEach((el, n) => { el.hidden = n !== view; });
+  document.querySelectorAll('.timer-blocks li').forEach((li, n) => li.classList.toggle('viewing', n === view));
+  try { localStorage.setItem(`${STORE}.view`, String(view)); } catch { /* not kept */ }
+  if (scroll) (document.getElementById('timer') ?? steps[view]).scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function setupSteps() {
+  if (steps.length === 0 || data.done) return;
+  document.body.classList.add('stepped');
+  steps.forEach((el, n) => {
+    const nav = el.querySelector('.step-nav');
+    if (nav) nav.hidden = false;
+    el.querySelector('.step-back')?.addEventListener('click', () => show(n - 1));
+    el.querySelector('.step-next')?.addEventListener('click', () => {
+      // Moving on from the block the timer is on moves the timer on too.
+      if (n === state.i && n < blocks.length) next(); else show(n + 1);
+    });
+  });
+  document.querySelectorAll('.timer-blocks li').forEach((li, n) => {
+    li.tabIndex = 0;
+    li.setAttribute('role', 'button');
+    li.addEventListener('click', () => show(n));
+    li.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); show(n); } });
+  });
+  let saved = 0;
+  try { saved = Number(localStorage.getItem(`${STORE}.view`) ?? 0) || 0; } catch { /* ignore */ }
+  // After a failed log the page comes back with an error: show the last step so it is seen.
+  show(document.querySelector('#log-result.flash-error') ? steps.length - 1 : saved, false);
+}
+
 // ---------- timer ----------
 
 const blocks = data.blocks;
@@ -106,8 +146,8 @@ function tick() {
     chime();
     fillMinutes(i);
     state.i += 1;
-    if (state.i < blocks.length) sections[state.i]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else pause();
+    show(state.i);
+    if (state.i >= blocks.length) pause();
   }
   if (Math.floor(state.spent[i]) % 5 === 0) save();
   render();
@@ -127,7 +167,7 @@ function start() {
   lastTick = performance.now();
   ticker = window.setInterval(tick, 250);
   lockScreen();
-  sections[state.i]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (view !== state.i) show(state.i);
   save();
   render();
 }
@@ -147,7 +187,7 @@ function next() {
   fillMinutes(state.i);
   state.i += 1;
   if (state.i >= blocks.length) pause();
-  else sections[state.i]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  show(state.i);
   save();
   render();
 }
@@ -171,7 +211,7 @@ function setupTimer() {
   // Before logging, put the timer's minutes into any empty minute fields.
   document.getElementById('log')?.addEventListener('submit', () => {
     state.spent.forEach((_, k) => fillMinutes(k));
-    try { localStorage.removeItem(STORE); } catch { /* ignore */ }
+    try { localStorage.removeItem(STORE); localStorage.removeItem(`${STORE}.view`); } catch { /* ignore */ }
   });
   setupMetronome(timer);
   render();
@@ -350,6 +390,7 @@ function setupQuiz(host, m, section) {
 // ---------- draw everything ----------
 
 setupTimer();
+setupSteps();
 document.querySelectorAll('figure.lw-backing[data-b]').forEach((fig) => {
   const m = blocks[Number(fig.dataset.b)]?.backing;
   if (m) {

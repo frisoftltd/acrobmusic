@@ -140,3 +140,20 @@
 .guide-mistakes, .log-help ul, .session-how ol { padding-left: 1.3rem; display: grid; gap: .2rem; }
 .log-help { margin: .2rem 0 .6rem; }
 .block-visuals { display: grid; gap: .75rem; margin-bottom: .75rem; }
+
+/* One step at a time */
+section.block[hidden], section.finish[hidden] { display: none; }
+.stepped .timer-blocks li { cursor: pointer; }
+.timer-blocks li.viewing { outline: 2px solid var(--accent); outline-offset: 1px; }
+.block-short { margin: .25rem 0 .75rem; }
+.block-idea { margin: 0 0 .75rem; padding: .6rem .8rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; }
+.block-idea p { margin: 0; }
+.more, .log-more { margin: .5rem 0; }
+.more summary, .log-more summary { cursor: pointer; font-weight: 600; min-height: 2.25rem; display: flex; align-items: center; }
+.more .steps-list { margin-bottom: .5rem; }
+.log-more .log-help { padding-left: 1.2rem; display: grid; gap: .2rem; margin: .5rem 0; }
+.log-fields .log-row { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem 1rem; }
+.step-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin-top: .75rem; }
+.step-nav[hidden] { display: none; }
+.step-nav .step-next { margin-left: auto; min-height: 2.75rem; }
+.log-fields .log-row .check-row { flex-direction: row; align-items: center; min-height: 2.75rem; }

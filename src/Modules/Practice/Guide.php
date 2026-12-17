@@ -120,7 +120,7 @@ final class Guide
     private const LESSON = 'This block comes from a lesson. The tab and diagrams below are the lesson\'s practical exercise: press Play to hear them, then play along. Open the lesson for the full explanation.';
 
     /**
-     * @return array{how:string,what:?string,listen:?string,mistakes:string[],lesson:?string}
+     * @return array{how:string,what:?string,short:?string,listen:?string,mistakes:string[],lesson:?string}
      */
     public static function forItem(string $block, string $skillCode, string $kind, string $exerciseCode): array
     {
@@ -133,10 +133,17 @@ final class Guide
         return [
             'how' => self::BLOCK_HOW[$block] ?? '',
             'what' => $src[0] ?? null,
+            'short' => isset($src[0]) ? self::firstSentence((string) $src[0]) : null,
             'listen' => $src[1] ?? null,
             'mistakes' => $src[2] ?? [],
             'lesson' => str_starts_with($exerciseCode, 'lesson:') && $block !== 'apply' ? self::LESSON : null,
         ];
+    }
+
+    /** The first sentence of a text, for the one-line description of a block. */
+    public static function firstSentence(string $text): string
+    {
+        return preg_match('/^.+?[.!?](?=\s|$)/u', trim($text), $m) === 1 ? $m[0] : trim($text);
     }
 
     /**

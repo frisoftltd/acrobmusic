@@ -431,6 +431,8 @@ final class PracticeService
             $params = json_decode((string) $it['params'], true) ?: [];
             $block = (string) ($params['block'] ?? Drills::BLOCKS[(int) $it['position'] - 1] ?? 'main');
             $kind = (string) ($it['skill_kind'] ?? '');
+            $slug = null;
+            $lessonLink = null;
             $exerciseCode = (string) ($it['exercise_code'] ?? '');
             $visuals = [];
             try {
@@ -459,17 +461,30 @@ final class PracticeService
                 ))
                 : null;
             $measure = (string) $it['measure'];
+            $title = self::fill((string) $it['title'], $key);
+            $steps = array_map(static fn (string $t): string => self::fill($t, $key), $params['steps'] ?? []);
+            $idea = null;
+            if (str_starts_with($exerciseCode, 'lesson:') && $block !== 'apply' && $slug !== null) {
+                // Practise the lesson right here: its idea in a few lines and its exercise, no trip to the lesson page.
+                $title = (string) preg_replace('/^(Start|Continue) the lesson: |: practical exercise$/', '', $title);
+                $steps = self::LESSON_STEPS;
+                if ($block === 'main') {
+                    $idea = self::idea((string) $this->repo->lessonSection($slug, 'concept'));
+                }
+                $lessonLink = ['href' => '/lessons/' . rawurlencode($slug), 'label' => 'Open the full lesson'];
+            }
             $blocks[] = [
                 'id' => (int) $it['id'],
                 'block' => $block,
                 'blockName' => Drills::BLOCK_NAMES[$block] ?? $block,
                 'minutes' => (int) $it['planned_minutes'],
-                'title' => self::fill((string) $it['title'], $key),
+                'title' => $title,
+                'idea' => $idea,
                 'skillName' => (string) $it['skill_name'],
                 'skillHref' => '/skills/' . rawurlencode((string) $it['skill_code']),
                 'reason' => (string) $it['reason'],
-                'steps' => array_map(static fn (string $t): string => self::fill($t, $key), $params['steps'] ?? []),
-                'links' => array_map(static fn (array $l): array => [
+                'steps' => $steps,
+                'links' => $lessonLink !== null ? [$lessonLink] : array_map(static fn (array $l): array => [
                     'href' => str_replace('{key}', rawurlencode($key), (string) $l['href']),
                     'label' => self::fill((string) $l['label'], $key),
                 ], $params['links'] ?? []),
@@ -507,6 +522,25 @@ final class PracticeService
             'widgets' => $widgets,
             'tuning' => $catalog?->tuning ?? [40, 45, 50, 55, 59, 64],
         ];
+    }
+
+    /** Steps for practising a lesson's exercise inside a session. */
+    public const LESSON_STEPS = [
+        'Press Play on each example to hear it.',
+        'Play it along with the click, slow enough to get every note.',
+        'Raise the tempo by 5 BPM after each clean run, and log the last clean tempo.',
+    ];
+
+    /** The first paragraph of a lesson's Concept section, as HTML, or null. */
+    public static function idea(string $md): ?string
+    {
+        foreach (preg_split('/\R\s*\R/', trim($md)) ?: [] as $para) {
+            $para = trim($para);
+            if ($para !== '' && !str_starts_with($para, '[[') && !str_starts_with($para, '#') && !str_starts_with($para, '|')) {
+                return \App\Modules\Lessons\Markdown::render($para);
+            }
+        }
+        return null;
     }
 
     public function start(int $userId, int $sessionId): bool

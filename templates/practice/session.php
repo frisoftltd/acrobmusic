@@ -25,10 +25,9 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
   <details class="small session-how">
     <summary>How a session works</summary>
     <ol>
-      <li>Press Start on the timer. It counts down each block and chimes when its time is up. Next block moves on early.</li>
-      <li>In each block, read "What is this", look at the tab and diagrams, and press Play to hear how it should sound. You can slow the tempo down.</li>
-      <li>Play it yourself with the metronome (in the timer), following the steps.</li>
-      <li>Fill in "Log this block", then at the bottom press Log this session. Your progress updates.</li>
+      <li>Press Start. The timer counts each step and chimes when its time is up.</li>
+      <li>Press Play on the tab to hear it, then play along. Slow the tempo if you need to.</li>
+      <li>Tick Done, press Next, and log the session at the end.</li>
     </ol>
     <p>Reading tab: the six lines are the strings, the high E string on top. A number is the fret to press, 0 is an open string. Letters above or between the numbers: h = hammer-on, p = pull-off, s = slide, ~ = vibrato. 9b11 means bend fret 9 up to the pitch of fret 11; an r after it means let the bend back down. The counts on top (1 &amp; 2 &amp;) are the beats; the line under the tab names each note and its degree.</p>
   </details>
@@ -79,51 +78,21 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
 <form method="post" action="/practice/session/<?= e($x['id']) ?>/finish" id="log" class="session-form">
   <?= $csrfField ?>
 <?php foreach ($x['blocks'] as $i => $b): ?>
-  <section class="card block block-<?= e($b['block']) ?>" id="b-<?= e($i) ?>" aria-labelledby="h-b<?= e($i) ?>">
-    <p class="eyebrow"><?= e($i + 1) ?>. <?= e($b['blockName']) ?> · <?= e($b['minutes']) ?> minutes</p>
+  <section class="card block block-<?= e($b['block']) ?>" id="b-<?= e($i) ?>" data-step="<?= e($i) ?>" aria-labelledby="h-b<?= e($i) ?>">
+    <p class="eyebrow">Step <?= e($i + 1) ?> of <?= e(count($x['blocks'])) ?> · <?= e($b['blockName']) ?> · <?= e($b['minutes']) ?> min</p>
     <h2 id="h-b<?= e($i) ?>"><?= e($b['title']) ?></h2>
-    <p class="why small"><span class="muted">Why this:</span> <?= e($b['reason']) ?> <a href="<?= e($b['skillHref']) ?>"><?= e($b['skillName']) ?></a></p>
-    <details class="guide"<?= $done ? '' : ' open' ?>>
-      <summary>What is this and how do I do it?</summary>
-<?php if ($b['guide']['what'] !== null): ?>
-      <p><?= e($b['guide']['what']) ?></p>
+<?php if ($b['guide']['short'] !== null): ?>
+    <p class="block-short"><?= e($b['guide']['short']) ?></p>
 <?php endif; ?>
-      <p class="muted small"><?= e($b['guide']['how']) ?></p>
-<?php if ($b['guide']['lesson'] !== null): ?>
-      <p class="small"><?= e($b['guide']['lesson']) ?></p>
+<?php if ($b['idea'] !== null): ?>
+    <div class="block-idea"><?= $b['idea'] ?></div>
 <?php endif; ?>
-<?php if ($b['guide']['listen'] !== null): ?>
-      <p class="small"><strong>It should sound like this:</strong> <?= e($b['guide']['listen']) ?></p>
-<?php endif; ?>
-<?php if ($b['guide']['mistakes'] !== []): ?>
-      <p class="small"><strong>Watch out for:</strong></p>
-      <ul class="small guide-mistakes">
-<?php foreach ($b['guide']['mistakes'] as $m): ?>
-        <li><?= e($m) ?></li>
-<?php endforeach; ?>
-      </ul>
-<?php endif; ?>
-    </details>
-    <h3 class="small-h">Steps</h3>
-    <ol class="steps-list">
-<?php foreach ($b['steps'] as $step): ?>
-      <li><?= e($step) ?></li>
-<?php endforeach; ?>
-    </ol>
 <?php if ($b['visuals'] !== []): ?>
-    <h3 class="small-h">See it and hear it</h3>
     <div class="block-visuals">
 <?php foreach ($b['visuals'] as $n): ?>
       <?= \App\Modules\Lessons\WidgetHtml::render($n, $x['widgets'][$n]) ?>
 <?php endforeach; ?>
     </div>
-<?php endif; ?>
-<?php if ($b['links'] !== []): ?>
-    <p class="block-links">
-<?php foreach ($b['links'] as $l): ?>
-      <a class="button" href="<?= e($l['href']) ?>" target="_blank" rel="noopener"><?= e($l['label']) ?></a>
-<?php endforeach; ?>
-    </p>
 <?php endif; ?>
 <?php if ($b['backing'] !== null): ?>
     <figure class="lw lw-backing" data-b="<?= e($i) ?>">
@@ -144,9 +113,6 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
         <label class="lw-check"><input type="checkbox" class="lw-click" checked> Click</label>
         <span class="lw-status muted small" role="status"></span>
       </div>
-<?php if ($b['backing']['href'] !== null): ?>
-      <p class="small"><a href="<?= e($b['backing']['href']) ?>" target="_blank" rel="noopener">Chord shapes for this progression</a></p>
-<?php endif; ?>
     </figure>
 <?php endif; ?>
 <?php if ($b['quiz'] !== null && !$done): ?>
@@ -160,47 +126,89 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
       <div class="q-choices" role="group" aria-label="Your answer"></div>
     </div>
 <?php endif; ?>
+    <details class="more small">
+      <summary>More help</summary>
+      <h3 class="small-h">Steps</h3>
+      <ol class="steps-list">
+<?php foreach ($b['steps'] as $step): ?>
+        <li><?= e($step) ?></li>
+<?php endforeach; ?>
+      </ol>
+<?php if ($b['guide']['listen'] !== null): ?>
+      <p><strong>Sounds right when:</strong> <?= e($b['guide']['listen']) ?></p>
+<?php endif; ?>
+<?php if ($b['guide']['mistakes'] !== []): ?>
+      <p><strong>Watch out for:</strong></p>
+      <ul class="guide-mistakes">
+<?php foreach ($b['guide']['mistakes'] as $m): ?>
+        <li><?= e($m) ?></li>
+<?php endforeach; ?>
+      </ul>
+<?php endif; ?>
+      <p class="muted">Why today: <?= e($b['reason']) ?> <a href="<?= e($b['skillHref']) ?>"><?= e($b['skillName']) ?></a></p>
+<?php if ($b['links'] !== []): ?>
+      <p class="block-links">
+<?php foreach ($b['links'] as $l): ?>
+        <a href="<?= e($l['href']) ?>" target="_blank" rel="noopener"><?= e($l['label']) ?></a>
+<?php endforeach; ?>
+      </p>
+<?php endif; ?>
+    </details>
 
     <fieldset class="log-fields">
-      <legend>Log this block</legend>
-      <details class="small log-help">
-        <summary>What do these mean?</summary>
-        <ul>
+      <legend>Log it</legend>
+      <div class="log-row">
+        <label class="check-row"><input type="checkbox" name="item[<?= e($b['id']) ?>][done]" value="1" class="f-done"<?= $b['completed'] ? ' checked' : '' ?><?= $ro ?>> <span>Done</span></label>
+        <label>Minutes <input type="number" inputmode="numeric" min="0" max="90" name="item[<?= e($b['id']) ?>][minutes]" class="f-min" value="<?= e($b['actualMinutes'] ?? '') ?>" placeholder="<?= e($b['minutes']) ?>"<?= $ro ?>></label>
+<?php if (in_array($b['measure'], ['bpm', 'accuracy'], true)): ?>
+        <label><?= e($b['measure'] === 'bpm' ? 'Best clean BPM' : 'Accuracy %') ?> <input type="number" inputmode="decimal" step="0.1" min="0" max="<?= $b['measure'] === 'accuracy' ? 100 : 400 ?>" name="item[<?= e($b['id']) ?>][result]" class="f-result" value="<?= e($fmt($b['result'])) ?>"<?= $ro ?>></label>
+<?php endif; ?>
+      </div>
+<?php if ($b['target'] !== null || $b['lastResult'] !== null): ?>
+      <p class="muted small"><?= $b['target'] !== null ? 'Goal: ' . e($fmt($b['target'])) . ($b['measure'] === 'bpm' ? ' BPM' : '%') . '. ' : '' ?><?= $b['lastResult'] !== null ? 'Last time: ' . e($fmt($b['lastResult'])) . ($b['measure'] === 'bpm' ? ' BPM' : '%') . '.' : '' ?></p>
+<?php endif; ?>
+<?php if (!$done): ?>
+      <details class="small log-more">
+        <summary>Rating, notes and help</summary>
+        <div class="rating">
+          <span>How did it feel?</span>
+<?php for ($r = 1; $r <= 5; $r++): ?>
+          <label><input type="radio" name="item[<?= e($b['id']) ?>][rating]" value="<?= $r ?>"> <?= $r ?></label>
+<?php endfor; ?>
+        </div>
+        <label class="notes-label">Notes <input type="text" maxlength="1000" name="item[<?= e($b['id']) ?>][notes]" value="<?= e($b['notes'] ?? '') ?>" placeholder="What to fix next time"></label>
+        <ul class="log-help">
 <?php foreach ($b['logHelp'] as $h): ?>
           <li><?= e($h) ?></li>
 <?php endforeach; ?>
         </ul>
+        <p class="known"><button type="submit" class="linkish" formaction="/practice/session/<?= e($x['id']) ?>/known" name="known_item" value="<?= e($b['id']) ?>" formnovalidate>I already play <?= e($b['skillName']) ?> well: move it to Practising</button></p>
       </details>
-      <label class="check-row"><input type="checkbox" name="item[<?= e($b['id']) ?>][done]" value="1" class="f-done"<?= $b['completed'] ? ' checked' : '' ?><?= $ro ?>> <span>I practised this</span></label>
-      <div class="log-row">
-        <label>Minutes <input type="number" inputmode="numeric" min="0" max="90" name="item[<?= e($b['id']) ?>][minutes]" class="f-min" value="<?= e($b['actualMinutes'] ?? '') ?>" placeholder="<?= e($b['minutes']) ?>"<?= $ro ?>></label>
-<?php if (in_array($b['measure'], ['bpm', 'accuracy'], true)): ?>
-        <label><?= e($b['measureLabel']) ?> <input type="number" inputmode="decimal" step="0.1" min="0" max="<?= $b['measure'] === 'accuracy' ? 100 : 400 ?>" name="item[<?= e($b['id']) ?>][result]" class="f-result" value="<?= e($fmt($b['result'])) ?>"<?= $ro ?>></label>
-<?php endif; ?>
-      </div>
-<?php if ($b['target'] !== null || $b['lastResult'] !== null): ?>
-      <p class="muted small"><?= $b['target'] !== null ? 'Target: ' . e($fmt($b['target'])) . ($b['measure'] === 'bpm' ? ' BPM' : '%') . '. ' : '' ?><?= $b['lastResult'] !== null ? 'Last time: ' . e($fmt($b['lastResult'])) . ($b['measure'] === 'bpm' ? ' BPM' : '%') . '.' : '' ?></p>
-<?php endif; ?>
-<?php if (!$done): ?>
-      <div class="rating">
-        <span class="small">How did it feel? (optional)</span>
-<?php for ($r = 1; $r <= 5; $r++): ?>
-        <label><input type="radio" name="item[<?= e($b['id']) ?>][rating]" value="<?= $r ?>"> <?= $r ?></label>
-<?php endfor; ?>
-      </div>
-      <label class="notes-label">Notes <input type="text" maxlength="1000" name="item[<?= e($b['id']) ?>][notes]" value="<?= e($b['notes'] ?? '') ?>" placeholder="What to fix next time"></label>
-      <p class="small known"><button type="submit" class="linkish" formaction="/practice/session/<?= e($x['id']) ?>/known" name="known_item" value="<?= e($b['id']) ?>" formnovalidate>I already play <?= e($b['skillName']) ?> well: move it to Practising</button></p>
 <?php elseif ($b['notes'] !== null): ?>
       <p class="small">Notes: <?= e($b['notes']) ?></p>
 <?php endif; ?>
     </fieldset>
+<?php if (!$done): ?>
+    <p class="step-nav" hidden>
+<?php if ($i > 0): ?>
+      <button type="button" class="button secondary step-back">Back</button>
+<?php endif; ?>
+<?php if ($i < count($x['blocks']) - 1): ?>
+      <button type="button" class="button primary-outline step-next">Next: <?= e($x['blocks'][$i + 1]['blockName']) ?></button>
+<?php else: ?>
+      <button type="button" class="button primary-outline step-next">Finish and log</button>
+<?php endif; ?>
+    </p>
+<?php endif; ?>
   </section>
 <?php endforeach; ?>
 
 <?php if (!$done): ?>
-  <section class="card finish">
+  <section class="card finish" data-step="<?= e(count($x['blocks'])) ?>">
+    <h2 class="small-h">Last step: log the session</h2>
     <label class="notes-label" for="reflection">How did the session go? (optional)</label>
     <textarea id="reflection" name="reflection" rows="3" maxlength="2000" placeholder="One thing that worked, one thing to fix"></textarea>
+    <p class="step-nav" hidden><button type="button" class="button secondary step-back">Back</button></p>
     <button type="submit" class="button primary-outline log-submit">Log this session</button>
     <p class="muted small">Self-ratings and "already play it well" never lift a skill above Practising; higher levels need a passed assessment. A skill reaches Practising after 3 practice items on 2 different days.</p>
   </section>
