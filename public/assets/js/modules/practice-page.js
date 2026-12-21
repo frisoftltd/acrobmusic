@@ -78,9 +78,91 @@ const sections = [...document.querySelectorAll('section.block')];
 function loadState() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE) ?? 'null');
-    if (s && Array.isArray(s.spent) && s.spent.length === blocks.length) return s;
+    if (s && Array.isArray(s.spent) && s.spent.length === blocks.length) {
+      if (!Array.isArray(s.ex) || s.ex.length !== blocks.length) s.ex = freshEx();
+      return s;
+    }
   } catch { /* ignore */ }
-  return { i: 0, spent: blocks.map(() => 0), started: false };
+  return { i: 0, spent: blocks.map(() => 0), started: false, ex: freshEx() };
+}
+
+// ---------- exercises: a block with several tabs gets one at a time, each with its share of the time ----------
+
+const exFigs = sections.map((s) => [...s.querySelectorAll('.block-visuals figure.lw-phrase')]);
+const exCount = (i) => (exFigs[i]?.length >= 2 ? exFigs[i].length : 0);
+const exShare = (i) => (blocks[i].minutes * 60) / exCount(i);
+function freshEx() {
+  return blocks.map((_, i) => ({ k: 0, spent: Array(exCount(i)).fill(0) }));
+}
+
+function showExercise(i, k) {
+  const n = exCount(i);
+  if (!n) return;
+  const ex = state.ex[i];
+  ex.k = Math.max(0, Math.min(k, n - 1));
+  exFigs[i].forEach((f, m) => f.classList.toggle('ex-hidden', m !== ex.k));
+  renderExercises(i);
+  save();
+}
+
+function renderExercises(i) {
+  const n = exCount(i);
+  const bar = sections[i]?.querySelector('.ex-bar');
+  if (!n || !bar) return;
+  const ex = state.ex[i];
+  const share = exShare(i);
+  bar.querySelector('.ex-now').textContent = `Exercise ${ex.k + 1} of ${n}`;
+  bar.querySelector('.ex-left').textContent = `${fmt(Math.max(0, share - ex.spent[ex.k]))} left`;
+  bar.querySelector('.ex-prev').disabled = ex.k === 0;
+  bar.querySelector('.ex-next').disabled = ex.k === n - 1;
+  bar.querySelectorAll('.ex-chips li').forEach((li, m) => {
+    li.classList.toggle('now', m === ex.k);
+    li.classList.toggle('done', ex.spent[m] >= share - 0.5);
+    li.querySelector('.ex-t').textContent = ex.spent[m] > 0 ? fmt(ex.spent[m]) : fmt(share);
+  });
+  const field = sections[i].querySelector('.f-ex');
+  if (field && !field.disabled) field.value = ex.spent.some((t) => t > 0) ? ex.spent.map((t) => Math.round(t)).join(',') : '';
+}
+
+function setupExercises() {
+  if (data.done) return;
+  sections.forEach((sec, i) => {
+    const n = exCount(i);
+    if (!n) return;
+    const share = exShare(i);
+    const bar = document.createElement('div');
+    bar.className = 'ex-bar';
+    bar.innerHTML = `<p class="ex-head"><strong class="ex-now"></strong> <span class="ex-left num"></span>`
+      + ` <span class="muted small">${fmt(share)} each</span></p>`
+      + `<ol class="ex-chips">${exFigs[i].map((_, m) => `<li><button type="button" class="ex-go" data-k="${m}">${m + 1}</button> <span class="ex-t num small"></span></li>`).join('')}</ol>`
+      + '<p class="ex-buttons"><button type="button" class="button secondary ex-prev">Previous exercise</button>'
+      + ' <button type="button" class="button primary-outline ex-next">Next exercise</button></p>';
+    exFigs[i][0].parentElement.before(bar);
+    bar.querySelector('.ex-prev').addEventListener('click', () => showExercise(i, state.ex[i].k - 1));
+    bar.querySelector('.ex-next').addEventListener('click', () => showExercise(i, state.ex[i].k + 1));
+    bar.querySelectorAll('.ex-go').forEach((b) => b.addEventListener('click', () => showExercise(i, Number(b.dataset.k))));
+    showExercise(i, state.ex[i].k);
+  });
+}
+
+function exerciseTick(i, dt) {
+  const n = exCount(i);
+  if (!n) return;
+  const ex = state.ex[i];
+  const share = exShare(i);
+  const before = ex.spent[ex.k];
+  ex.spent[ex.k] += dt;
+  if (before < share && ex.spent[ex.k] >= share && ex.k < n - 1) {
+    tone();
+    showExercise(i, ex.k + 1);
+  } else {
+    renderExercises(i);
+  }
+}
+
+function tone() {
+  if (!document.querySelector('.t-chime')?.checked) return;
+  pluck(81, 0, { gain: 0.2 });
 }
 let state = loadState();
 let running = false;
@@ -117,11 +199,17 @@ function render() {
   const i = Math.min(state.i, blocks.length - 1);
   const finished = state.i >= blocks.length;
   const left = finished ? 0 : blocks[i].minutes * 60 - state.spent[i];
-  timer.querySelector('.timer-block').textContent = finished ? 'All blocks done: log the session below' : `${i + 1}. ${blocks[i].name}`;
+  const n = finished ? 0 : exCount(i);
+  timer.querySelector('.timer-block').textContent = finished ? 'All blocks done: log the session below'
+    : `${i + 1}. ${blocks[i].name}${n ? ` · exercise ${state.ex[i].k + 1} of ${n}` : ''}`;
   const clock = timer.querySelector('.timer-clock');
-  clock.textContent = left >= 0 ? fmt(left) : `+${fmt(-left)}`;
+  // With several exercises the big clock counts down the current exercise.
+  const exLeft = n ? exShare(i) - state.ex[i].spent[state.ex[i].k] : null;
+  const shown = exLeft !== null && exLeft > 0 ? exLeft : left;
+  clock.textContent = shown >= 0 ? fmt(shown) : `+${fmt(-shown)}`;
   const total = state.spent.reduce((a, b) => a + b, 0);
-  timer.querySelector('.timer-total').textContent = `Practised ${fmt(total)} of ${fmt(blocks.reduce((a, b) => a + b.minutes * 60, 0))}`;
+  timer.querySelector('.timer-total').textContent = `Practised ${fmt(total)} of ${fmt(blocks.reduce((a, b) => a + b.minutes * 60, 0))}`
+    + (n ? ` · this block ${fmt(Math.max(0, left))} left` : '');
   timer.querySelectorAll('.timer-blocks li').forEach((li, k) => {
     li.classList.toggle('now', k === state.i);
     li.classList.toggle('past', k < state.i);
@@ -141,6 +229,7 @@ function tick() {
   const i = state.i;
   const before = state.spent[i];
   state.spent[i] += dt;
+  exerciseTick(i, dt);
   const limit = blocks[i].minutes * 60;
   if (before < limit && state.spent[i] >= limit) {
     chime();
@@ -201,7 +290,8 @@ function setupTimer() {
   timer.querySelector('.t-next').addEventListener('click', next);
   timer.querySelector('.t-reset').addEventListener('click', () => {
     pause();
-    state = { i: 0, spent: blocks.map(() => 0), started: state.started };
+    state = { i: 0, spent: blocks.map(() => 0), started: state.started, ex: freshEx() };
+    sections.forEach((_, k) => showExercise(k, 0));
     save();
     render();
   });
@@ -389,6 +479,7 @@ function setupQuiz(host, m, section) {
 
 // ---------- draw everything ----------
 
+setupExercises();
 setupTimer();
 setupSteps();
 document.querySelectorAll('figure.lw-backing[data-b]').forEach((fig) => {

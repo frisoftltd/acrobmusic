@@ -158,6 +158,7 @@ $fmt = static fn (?float $v): string => $v === null ? '' : rtrim(rtrim(sprintf('
     <fieldset class="log-fields">
       <legend>Log it</legend>
       <div class="log-row">
+        <input type="hidden" name="item[<?= e($b['id']) ?>][exercises]" class="f-ex" value="">
         <label class="check-row"><input type="checkbox" name="item[<?= e($b['id']) ?>][done]" value="1" class="f-done"<?= $b['completed'] ? ' checked' : '' ?><?= $ro ?>> <span>Done</span></label>
         <label>Minutes <input type="number" inputmode="numeric" min="0" max="90" name="item[<?= e($b['id']) ?>][minutes]" class="f-min" value="<?= e($b['actualMinutes'] ?? '') ?>" placeholder="<?= e($b['minutes']) ?>"<?= $ro ?>></label>
 <?php if (in_array($b['measure'], ['bpm', 'accuracy'], true)): ?>

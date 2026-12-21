@@ -116,6 +116,7 @@ final class PracticeRoutesTest extends TestCase
         $this->assertStringContainsString('Finish and log', $page);
         $this->assertSame(4, substr_count($page, '<summary>More help</summary>'));
         $this->assertSame(4, substr_count($page, 'class="block-short"'));
+        $this->assertSame(4, substr_count($page, 'class="f-ex"'));
         $this->assertStringContainsString('figure class="lw lw-phrase"', $page);
         $this->assertStringContainsString('id="lesson-data"', $page);
         $this->assertStringContainsString('lesson-page.js', $page);
@@ -247,7 +248,7 @@ final class PracticeRoutesTest extends TestCase
         $this->assertStringContainsString('Tick at least one block', $this->get('/practice/session/1')->body);
 
         $post = ['item' => [
-            $items[0]['id'] => ['done' => '1', 'minutes' => '6', 'result' => '84', 'rating' => '4'],
+            $items[0]['id'] => ['done' => '1', 'minutes' => '6', 'result' => '84', 'rating' => '4', 'exercises' => '120,110,130'],
             $items[1]['id'] => ['done' => '1', 'minutes' => ''],
             $items[3]['id'] => ['done' => '0', 'minutes' => '2', 'result' => '50'],
         ], 'reflection' => 'Good.'];
@@ -257,6 +258,7 @@ final class PracticeRoutesTest extends TestCase
         $this->assertSame(6 + 12 + 0 + 2, $this->repo->sessions[1]['actual_minutes']);
         $this->assertSame(84.0, $this->repo->items[$items[0]['id']]['result_value']);
         $this->assertNull($this->repo->items[$items[3]['id']]['result_value'], 'no result for a block not done');
+        $this->assertSame('Time per exercise: Ex 1 2:00, Ex 2 1:50, Ex 3 2:10', $this->repo->items[$items[0]['id']]['notes']);
         $page = $this->get('/practice/session/1')->body;
         $this->assertStringContainsString('Logged 20 minutes.', $page);
         $this->assertStringContainsString('1 of 3 practice items on 1 of 2 days', $page);

@@ -121,4 +121,12 @@ final class PracticeVisualsTest extends TestCase
         $this->assertSame(1, preg_match_all('/[.!?](\s|$)/', (string) $g['short']));
         $this->assertSame('Abc. Def.', Guide::firstSentence('Abc. Def.') . ' Def.');
     }
+
+    public function testTimePerExerciseIsWrittenAsAShortNote(): void
+    {
+        $this->assertSame('Time per exercise: Ex 1 1:40, Ex 2 1:40, Ex 3 0:05', \App\Modules\Practice\PracticeService::exerciseTimes('100,100,5'));
+        $this->assertNull(\App\Modules\Practice\PracticeService::exerciseTimes('100'));
+        $this->assertNull(\App\Modules\Practice\PracticeService::exerciseTimes('1,a'));
+        $this->assertNull(\App\Modules\Practice\PracticeService::exerciseTimes(null));
+    }
 }

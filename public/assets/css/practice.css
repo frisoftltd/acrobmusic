@@ -157,3 +157,16 @@ section.block[hidden], section.finish[hidden] { display: none; }
 .step-nav[hidden] { display: none; }
 .step-nav .step-next { margin-left: auto; min-height: 2.75rem; }
 .log-fields .log-row .check-row { flex-direction: row; align-items: center; min-height: 2.75rem; }
+
+/* One exercise at a time inside a block */
+.block-visuals figure.ex-hidden { display: none; }
+.ex-bar { margin: 0 0 .6rem; padding: .6rem .8rem; border: 1px solid var(--accent); border-radius: 12px; }
+.ex-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; margin: 0 0 .4rem; }
+.ex-left { font-size: 1.4rem; font-weight: 700; }
+.ex-chips { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem .8rem; margin: 0 0 .5rem; padding: 0; }
+.ex-chips li { display: inline-flex; align-items: center; gap: .3rem; }
+.ex-go { min-width: 2.5rem; min-height: 2.5rem; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.ex-chips li.now .ex-go { border-color: var(--accent); background: var(--accent); color: var(--bg, #17120f); font-weight: 700; }
+.ex-chips li.done .ex-go::after { content: " ✓"; }
+.ex-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; }
+.ex-buttons .ex-next { margin-left: auto; }

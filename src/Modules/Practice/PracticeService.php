@@ -524,6 +524,23 @@ final class PracticeService
         ];
     }
 
+    /**
+     * The time spent on each exercise of a block, posted by the session timer as seconds
+     * ("100,100,62"), written as a short line for the item's notes, or null.
+     */
+    public static function exerciseTimes(mixed $v): ?string
+    {
+        if (!is_string($v) || preg_match('/^\d{1,5}(,\d{1,5}){1,11}$/D', $v) !== 1) {
+            return null;
+        }
+        $out = [];
+        foreach (explode(',', $v) as $n => $sec) {
+            $sec = min((int) $sec, 5400);
+            $out[] = 'Ex ' . ($n + 1) . ' ' . intdiv($sec, 60) . ':' . str_pad((string) ($sec % 60), 2, '0', STR_PAD_LEFT);
+        }
+        return 'Time per exercise: ' . implode(', ', $out);
+    }
+
     /** Steps for practising a lesson's exercise inside a session. */
     public const LESSON_STEPS = [
         'Press Play on each example to hear it.',
@@ -584,6 +601,10 @@ final class PracticeService
             $result = $done && in_array((string) $it['measure'], ['bpm', 'accuracy'], true) ? self::numIn($g['result'] ?? null, 0, $max) : null;
             $rating = $done ? self::intIn($g['rating'] ?? null, 1, 5) : null;
             $notes = is_string($g['notes'] ?? null) ? trim(mb_substr($g['notes'], 0, 1000)) : '';
+            $parts = self::exerciseTimes($g['exercises'] ?? null);
+            if ($parts !== null) {
+                $notes = trim(mb_substr(($notes === '' ? '' : $notes . ' · ') . $parts, 0, 1000));
+            }
             $results[$id] = ['completed' => $done, 'minutes' => $minutes, 'result' => $result, 'notes' => $notes === '' ? null : $notes, 'rating' => $rating];
             $anyDone = $anyDone || $done;
         }
