@@ -34,9 +34,59 @@ final class FretboardServiceTest extends TestCase
         $this->assertCount(17, $p['shapeGroups']['Modes']);
         $this->assertSame(['Chords', 'Scales', 'Modes'], array_keys($p['shapeGroups']));
         $labels = array_column($p['shapeGroups']['Modes'], 'label', 'id');
-        $this->assertSame('Dorian ♭2 (mode 2 of Melodic minor)', $labels['scale:dorian_b2']);
+        $this->assertSame('Dorian ♭2 · minor (mode 2 of Melodic minor)', $labels['scale:dorian_b2']);
         $this->assertSame('Half-diminished 7 (m7♭5)', array_column($p['shapeGroups']['Chords'], 'label', 'id')['chord:m7b5']);
         $this->assertSame('Major triad', array_column($p['shapeGroups']['Chords'], 'label', 'id')['chord:maj']);
+    }
+
+    public function testEveryShapeSaysMajorMinorOrNeither(): void
+    {
+        $by = array_column($this->data($this->page())['shapes'], null, 'id');
+        $ids = static fn (string $q): array => array_keys(array_filter($by, static fn (array $s): bool => $s['quality'] === $q));
+        $this->assertSame([
+            'chord:min', 'chord:madd9', 'chord:m6', 'chord:m7', 'chord:mMaj7', 'chord:m9', 'chord:m11',
+            'scale:dorian', 'scale:phrygian', 'scale:aeolian', 'scale:melodic_minor', 'scale:dorian_b2',
+            'scale:harmonic_minor', 'scale:dorian_sharp4', 'scale:minor_pentatonic', 'scale:minor_blues',
+        ], $ids('minor'));
+        $this->assertSame([
+            'chord:dim', 'chord:aug', 'chord:sus2', 'chord:sus4', 'chord:m7b5', 'chord:dim7', 'chord:7sus4', 'chord:7#5',
+            'chord:maj7#5', 'chord:7b5', 'chord:7alt',
+            'scale:locrian', 'scale:lydian_augmented', 'scale:locrian_sharp2', 'scale:altered', 'scale:locrian_sharp6',
+            'scale:ionian_sharp5', 'scale:altered_bb7', 'scale:whole_tone', 'scale:dim_half_whole', 'scale:dim_whole_half',
+        ], $ids('other'));
+        $this->assertCount(61 - 16 - 21, $ids('major'));
+        $this->assertSame('Blues scale · minor', $by['scale:minor_blues']['label']);
+        $this->assertSame('Major blues', $by['scale:major_blues']['label']);
+        $this->assertSame('Augmented', $by['chord:aug']['badge']);
+        $this->assertSame('Diminished', $by['chord:m7b5']['badge']);
+        $this->assertSame('Altered', $by['chord:7alt']['badge']);
+        $this->assertSame('Neither major nor minor', $by['chord:sus4']['badge']);
+    }
+
+    public function testSwitchingMajorAndMinorLandsOnAShapeOfThatQuality(): void
+    {
+        $by = array_column($this->data($this->page())['shapes'], null, 'id');
+        foreach ($by as $id => $s) {
+            $this->assertSame(['major', 'minor', 'other'], array_keys($s['swap']), $id);
+            $this->assertSame($id, $s['swap'][$s['quality']], "{$id} keeps itself");
+            foreach ($s['swap'] as $quality => $target) {
+                $this->assertSame($quality, $by[$target]['quality'], "{$id} to {$quality}");
+                $this->assertSame($s['kind'], $by[$target]['kind'], "{$id} stays a {$s['kind']}");
+            }
+        }
+        $this->assertSame('scale:major_blues', $by['scale:minor_blues']['swap']['major']);
+        $this->assertSame('scale:minor_pentatonic', $by['scale:major_pentatonic']['swap']['minor']);
+        $this->assertSame('scale:mixolydian', $by['scale:dorian']['swap']['major']);
+        $this->assertSame('chord:m7', $by['chord:7']['swap']['minor']);
+        $this->assertSame('scale:major', $by['scale:harmonic_minor']['swap']['major']);
+    }
+
+    public function testTheBluesScaleIsNamedAsMinorOnThePage(): void
+    {
+        $p = $this->page(['root' => 'B', 'shape' => 'scale:minor_blues']);
+        $this->assertSame('minor', $p['quality']['value']);
+        $this->assertSame('Minor', $p['quality']['badge']);
+        $this->assertNull($this->page(['shape' => ''])['quality']);
     }
 
     public function testTuningsArriveAsMidiNumbersStandardFirst(): void

@@ -5,7 +5,7 @@ $sel = $f['selected'];
 <section class="card fb-head">
   <p class="eyebrow">Fretboard</p>
   <h1>See any chord or scale on the neck</h1>
-  <p class="muted">Pick a root and a chord, scale or mode. Every place it falls lights up, spelled for the key and coloured by the job each note does. Tap a note to hear it.</p>
+  <p class="muted">Pick a root, major or minor, and a chord, scale or mode. Every place it falls lights up, spelled for the key and coloured by the job each note does. Tap a note to hear it.</p>
 
   <form id="fb-form" class="fb-controls" method="get" action="/fretboard">
     <div class="field">
@@ -14,6 +14,15 @@ $sel = $f['selected'];
 <?php foreach ($f['roots'] as $r): ?>
         <option value="<?= e($r['value']) ?>"<?= $r['value'] === $sel['root'] ? ' selected' : '' ?>><?= e($r['label']) ?></option>
 <?php endforeach; ?>
+      </select>
+    </div>
+    <div class="field js-only">
+      <label for="fb-quality">Major or minor</label>
+      <select id="fb-quality">
+        <option value="major">Major</option>
+        <option value="minor">Minor</option>
+        <option value="other">Neither (dim, aug, sus)</option>
+        <option value="any">Show all</option>
       </select>
     </div>
     <div class="field field-wide">
@@ -75,6 +84,7 @@ $sel = $f['selected'];
 <section class="card fb-stage" aria-labelledby="fb-shape-title">
   <div id="fb-shape-panel">
     <h2 id="fb-shape-title"><?= e($f['title']) ?></h2>
+    <p class="fb-quality" id="fb-quality-note"<?= $f['quality'] === null ? ' hidden' : '' ?>><strong class="fb-badge" id="fb-quality-badge"><?= e($f['quality']['badge'] ?? '') ?></strong> <span id="fb-quality-why"><?= e($f['quality']['why'] ?? '') ?></span></p>
     <ul class="chips fb-legend" id="fb-legend" aria-label="Notes in this chord or scale">
 <?php foreach ($f['legend'] as $l): ?>
       <li class="chip role-<?= e($l['role']) ?>"><?= e($l['text']) ?></li>

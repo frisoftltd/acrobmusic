@@ -75,9 +75,12 @@ const state = {
   sound: saved.sound !== false,
   flats: saved.flats === true,
   position: data.initial.position ?? '',
+  quality: 'any', // major | minor | other | any: which chords and scales the list offers
   voicing: null, // code of the chord shape shown on the neck, or null
   focusKey: '6/0',
 };
+
+state.quality = shapes.get(state.shape)?.quality ?? 'any';
 
 let drill = null;
 let lastLayout = '';
@@ -87,12 +90,29 @@ let revealKeys = [];
 // ---------- controls ----------
 
 const controls = {
-  root: $('fb-root'), shape: $('fb-shape'), tuning: $('fb-tuning'), frets: $('fb-frets'),
+  root: $('fb-root'), quality: $('fb-quality'), shape: $('fb-shape'), tuning: $('fb-tuning'), frets: $('fb-frets'),
   labels: $('fb-labels'), lefty: $('fb-lefty'), sound: $('fb-sound'), flats: $('fb-flats'),
 };
 
+/** Fills the chord or scale list with the shapes of the chosen quality. */
+function fillShapes() {
+  const groups = new Map();
+  for (const s of shapes.values()) {
+    if (state.quality !== 'any' && s.quality !== state.quality) continue;
+    if (!groups.has(s.group)) {
+      const og = document.createElement('optgroup');
+      og.label = s.group;
+      groups.set(s.group, og);
+    }
+    groups.get(s.group).appendChild(new Option(s.label, s.id));
+  }
+  controls.shape.replaceChildren(new Option('None: show every note', ''), ...groups.values());
+}
+
 function syncControls() {
   controls.root.value = state.root;
+  controls.quality.value = state.quality;
+  fillShapes();
   controls.shape.value = state.shape;
   controls.tuning.value = state.tuning;
   controls.frets.value = String(state.frets);
@@ -104,6 +124,16 @@ function syncControls() {
 }
 
 controls.root.addEventListener('change', () => { state.root = controls.root.value; state.voicing = null; changed(); });
+// Major <-> minor keeps the root and moves to the partner shape (blues scale <-> major blues).
+controls.quality.addEventListener('change', () => {
+  state.quality = controls.quality.value;
+  if (state.quality !== 'any') {
+    const from = shapes.get(state.shape) ?? shapes.get(data.defaults.shape);
+    state.shape = from.swap[state.quality] ?? state.shape;
+    state.voicing = null;
+  }
+  changed();
+});
 controls.shape.addEventListener('change', () => { state.shape = controls.shape.value; state.voicing = null; changed(); });
 controls.tuning.addEventListener('change', () => { state.tuning = controls.tuning.value; state.voicing = null; if (drill) startDrill(); changed(); saveAccount(); });
 $('fb-position').addEventListener('change', () => { state.position = $('fb-position').value; state.voicing = null; changed(); });
@@ -359,6 +389,8 @@ function drawLegend(tones) {
   suggest.replaceChildren();
   suggest.hidden = true;
   $('fb-shape-panel').hidden = drill !== null;
+  const note = $('fb-quality-note');
+  note.hidden = !tones;
   if (!tones) {
     title.textContent = 'All notes';
     play.hidden = true;
@@ -368,6 +400,8 @@ function drawLegend(tones) {
   const shape = shapes.get(state.shape);
   title.textContent = `${shapeTitle(shape, state.root)} · ${shape.name}`;
   if (shape.kind === 'scale') title.textContent = shapeTitle(shape, state.root);
+  $('fb-quality-badge').textContent = shape.badge;
+  $('fb-quality-why').textContent = shape.why;
   play.hidden = false;
   play.textContent = shape.kind === 'chord' ? 'Play the chord tones' : 'Play the scale';
   $('fb-key-help').hidden = false;

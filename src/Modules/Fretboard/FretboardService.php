@@ -6,6 +6,7 @@ namespace App\Modules\Fretboard;
 
 use App\Theory\FretPositions;
 use App\Theory\Pitch;
+use App\Theory\Quality;
 use App\Theory\Speller;
 use App\Theory\Voicing;
 use UnexpectedValueException;
@@ -107,6 +108,11 @@ final class FretboardService
             // Same split as the skills: parent scales, Ionian, Aeolian and non-modal scales are scales; the rest are modes.
             $isScale = in_array($s['code'], ['major', 'aeolian'], true) || (int) $s['is_mode'] === 0 || (int) $s['mode_degree'] === 1;
             $label = (string) $s['name'];
+            // Say major or minor where the name does not ("Blues scale · minor", "Dorian · minor").
+            $quality = Quality::of((string) $s['formula']);
+            if ($quality !== Quality::Other && stripos($label, $quality->value) === false) {
+                $label .= ' · ' . $quality->value;
+            }
             if (!$isScale && $s['parent_name'] !== null) {
                 $label .= ' (mode ' . (int) $s['mode_degree'] . ' of ' . $s['parent_name'] . ')';
             }
@@ -120,6 +126,16 @@ final class FretboardService
             foreach (Pitch::ROOTS as $root) {
                 Speller::spell($root, $shape['formula']);
             }
+        }
+
+        $qualities = [];
+        foreach ($shapes as $i => $shape) {
+            $q = Quality::explain($shape['formula']);
+            $qualities[$shape['id']] = $q['quality']->value;
+            $shapes[$i] += ['quality' => $q['quality']->value, 'badge' => $q['badge'], 'why' => $q['why']];
+        }
+        foreach ($shapes as $i => $shape) {
+            $shapes[$i]['swap'] = QualitySwap::targets($shape['id'], $qualities);
         }
 
         $shapeIds = array_column($shapes, 'id');
@@ -177,11 +193,12 @@ final class FretboardService
             'selected' => ['root' => $shownRoot, 'shape' => $shownShapeId, 'tuning' => $tuning ?? $account['tuning']],
             'title' => $title,
             'legend' => $legend,
+            'quality' => $shown === null ? null : ['value' => $shown['quality'], 'badge' => $shown['badge'], 'why' => $shown['why']],
             'suggest' => $suggest === null ? null : Pitch::display($suggest),
             'json' => self::json([
                 'roots' => Pitch::ROOTS,
                 'tunings' => $tunings,
-                'shapes' => array_map(static fn (array $s): array => array_intersect_key($s, array_flip(['id', 'kind', 'code', 'name', 'symbol', 'formula'])), $shapes),
+                'shapes' => array_map(static fn (array $s): array => array_intersect_key($s, array_flip(['id', 'kind', 'group', 'code', 'name', 'symbol', 'formula', 'label', 'quality', 'badge', 'why', 'swap'])), $shapes),
                 'voicings' => $voicings,
                 'initial' => ['root' => $root, 'shape' => $shape, 'tuning' => $tuning, 'drill' => $drill, 'position' => $position],
                 'defaults' => ['root' => self::DEFAULT_ROOT, 'shape' => $defaultShape, 'tuning' => $defaultTuning],
